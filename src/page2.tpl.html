@@ -73,7 +73,7 @@
     display: flex; justify-content: center;
   }
   .card {
-    width: 100%; max-width: 440px; max-height: 100%; overflow-y: auto; pointer-events: auto; background: rgba(10, 15, 32, 0.94); border: 1px solid var(--line); border-radius: 22px;
+    width: 100%; max-width: 440px; box-sizing: border-box; max-height: 100%; overflow-y: auto; pointer-events: auto; background: rgba(10, 15, 32, 0.94); border: 1px solid var(--line); border-radius: 22px;
     padding: 20px 20px 18px; display: flex; flex-direction: column; gap: 14px; box-shadow: 0 -10px 50px rgba(0,0,0,.5);
     backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); animation: up .35s cubic-bezier(.2,.9,.3,1.2);
   }
@@ -574,7 +574,6 @@ function showLevels() {
     const cr = card.getBoundingClientRect(), tr = cur.getBoundingClientRect(), headH = pin ? pin.offsetHeight : 0;
     if (tr.bottom > cr.bottom - 8) card.scrollTop = tr.top - cr.top - headH - 40;
   }
-  if (/[?&]probe\b/.test(location.search)) setTimeout(() => { const r = card.getBoundingClientRect(), sr = $('levelSheet').getBoundingClientRect(); document.title = `card ${Math.round(r.top)}..${Math.round(r.bottom)} st ${card.scrollTop} sheet ${Math.round(sr.top)}..${Math.round(sr.bottom)} ih ${innerHeight} sy ${scrollY} ch ${document.documentElement.clientHeight}`; }, 800);
 }
 $('levelGrid').addEventListener('click', e => { const b = e.target.closest('.tile'); if (!b || b.disabled) return; loadLevel(+b.dataset.i, true); });
 
