@@ -72,7 +72,7 @@
     display: flex; justify-content: center;
   }
   .card {
-    width: 100%; max-width: 440px; max-height: calc(100vh - 90px); overflow-y: auto; background: rgba(10, 15, 32, 0.94); border: 1px solid var(--line); border-radius: 22px;
+    width: 100%; max-width: 440px; max-height: calc(100vh - 90px); max-height: calc(100dvh - 40px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)); overflow-y: auto; background: rgba(10, 15, 32, 0.94); border: 1px solid var(--line); border-radius: 22px;
     padding: 20px 20px 18px; display: flex; flex-direction: column; gap: 14px; box-shadow: 0 -10px 50px rgba(0,0,0,.5);
     backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); animation: up .35s cubic-bezier(.2,.9,.3,1.2);
   }
@@ -104,6 +104,8 @@
   .tune input { grid-column: 1 / -1; width: 100%; accent-color: var(--thrust); }
   .switch { display: flex; justify-content: space-between; align-items: center; gap: 12px; font-size: 14px; padding: 4px 0; }
   .switch input { width: 22px; height: 22px; accent-color: var(--thrust); }
+  /* a card's title row stays pinned at the top while the rest scrolls under it */
+  .card > .pin { position: sticky; top: -20px; z-index: 2; margin: -20px -20px 0; padding: 20px 20px 12px; background: rgb(10, 15, 32); border-radius: 22px 22px 0 0; border-bottom: 1px solid var(--line); }
   .world-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
   .world-head small { font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--dim); }
   .total { font: 700 16px var(--display); color: var(--thrust); font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -238,7 +240,7 @@
 
 <div class="sheet" id="levelSheet" hidden>
   <div class="card" role="dialog" aria-labelledby="levelTitle">
-    <div class="world-head"><div><small>Gravsling</small><h2 id="levelTitle">Levels</h2></div><span class="total" id="totalStars">0 / 69</span></div>
+    <div class="world-head pin"><div><small>Gravsling</small><h2 id="levelTitle">Levels</h2></div><span class="total" id="totalStars">0 / 69</span></div>
     <div class="grid" id="levelGrid"></div>
     <p class="muted">Beat a level to open the next one. Collect stars to open the next world.</p>
     <div class="row"><button class="btn go" id="makeBtn">Make a level</button><button class="btn go" id="codeBtn">Play a code</button></div>
