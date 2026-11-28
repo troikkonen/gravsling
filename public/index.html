@@ -99,6 +99,13 @@
   .goals li.ok::before { background: var(--win); border-color: var(--win); }
   .fact { background: rgba(111, 211, 255, 0.08); border: 1px solid rgba(111,211,255,.22); border-radius: 14px; padding: 12px 14px; }
   .fact small { display: block; font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--orbit); margin-bottom: 4px; }
+  .brand { display: block; text-decoration: none; color: var(--ink); background: rgba(255, 181, 71, 0.09); border: 1px solid rgba(255,181,71,.35); border-radius: 14px; padding: 12px 14px; }
+  .brand small { display: block; font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--dim); }
+  .brand b { display: block; font: 700 22px var(--display); color: var(--thrust); margin: 2px 0; }
+  .brand span { font-size: 13px; color: var(--dim); }
+  .credits { font-size: 12px; color: var(--dim); }
+  .credits summary { cursor: pointer; padding: 4px 0; font-size: 13px; }
+  .credits p { font-size: 12px; color: var(--dim); line-height: 1.45; margin-top: 6px; }
   .row { display: flex; gap: 10px; flex-wrap: wrap; }
   .btn {
     flex: 1 1 120px; min-height: 46px; border-radius: 14px; border: 1px solid var(--line); background: rgba(255,255,255,.04); color: var(--ink);
@@ -274,9 +281,9 @@
 <div class="sheet" id="aboutSheet" hidden>
   <div class="card" role="dialog" aria-labelledby="aboutTitle">
     <h2 id="aboutTitle">Gravsling</h2>
-    <p>Fling the probe and let gravity do the steering. This test build has four worlds and 30 levels, and a level editor so you can make your own and share it with a code.</p>
-    <p>Brought to you by <a href="https://stooplight.com" target="_blank" rel="noopener">stooplight.com</a>, Vibe coded with Claude</p>
-    <p class="muted">Planet and Sun images: NASA imagery via the three.js examples, and maps from Planet Pixel Emporium. Ceres, Vesta and the moons of Jupiter, Saturn, Uranus and Neptune: NASA and USGS Astrogeology maps, Europa and Callisto maps by John van Vliet (CC BY 4.0), Saturn, Uranus and Neptune maps by Solar System Scope (CC BY 4.0), via the CosmoScout VR project. Saturn’s rings: Planet Pixel Emporium. The small asteroids are drawn from NASA Moon and Mercury imagery. Pluto (NASA) and Charon (USGS) maps via CosmoScout VR. The black hole and the far-off stars are drawn from NASA imagery of our Sun, and Kepler-16b is an artist’s impression made from Saturn’s map, since no photos of them exist up close.</p>
+    <p>Fling the probe and let gravity do the steering. Four worlds, 30 levels, and a level editor so you can make your own and share it with a code.</p>
+    <a class="brand" href="https://stooplight.com" target="_blank" rel="noopener"><small>Brought to you by</small><b>stooplight.com</b><span>Vibe coded with Claude</span></a>
+    <details class="credits"><summary>Image credits</summary><p>Planet and Sun images: NASA imagery via the three.js examples, and maps from Planet Pixel Emporium. Ceres, Vesta and the moons of Jupiter, Saturn, Uranus and Neptune: NASA and USGS Astrogeology maps, Europa and Callisto maps by John van Vliet (CC BY 4.0), Saturn, Uranus and Neptune maps by Solar System Scope (CC BY 4.0), via the CosmoScout VR project. Saturn’s rings: Planet Pixel Emporium. The small asteroids are drawn from NASA Moon and Mercury imagery. Pluto (NASA) and Charon (USGS) maps via CosmoScout VR. The black hole and the far-off stars are drawn from NASA imagery of our Sun, and Kepler-16b is an artist’s impression made from Saturn’s map, since no photos of them exist up close.</p></details>
     <div class="row"><button class="btn go" id="aboutDone">Back to the game</button></div>
   </div>
 </div>
