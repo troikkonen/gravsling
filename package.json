@@ -1,0 +1,9 @@
+{
+  "name": "gravsling",
+  "private": true,
+  "type": "module",
+  "description": "Gravsling: slingshot a probe around real planets, and build and share your own levels.",
+  "dependencies": {
+    "@netlify/blobs": "11.1.12"
+  }
+}

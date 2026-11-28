@@ -1,0 +1,1709 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#04060d">
+<meta name="description" content="Gravsling: slingshot a probe around real planets. Build your own levels and share them with a short code.">
+<title>Gravsling</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&display=swap">
+<style>
+  /* Layout: one full-screen canvas; HUD pinned to the safe-area edges; panels slide up from the bottom. */
+  :root {
+    --void: #04060d;
+    --ink: #e9eefc;
+    --dim: #8f9bbd;
+    --glass: rgba(14, 20, 40, 0.72);
+    --line: rgba(150, 175, 255, 0.18);
+    --thrust: #ffb547;
+    --orbit: #6fd3ff;
+    --win: #9dffb0;
+    --display: "Space Grotesk", "Segoe UI", system-ui, sans-serif;
+    --body: "Inter", system-ui, -apple-system, sans-serif;
+    color-scheme: dark;
+  }
+  html, body { height: 100%; }
+  body {
+    margin: 0; background: var(--void); color: var(--ink); font-family: var(--body);
+    overflow: hidden; overscroll-behavior: none; -webkit-user-select: none; user-select: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+  canvas#c { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+  .hud {
+    position: fixed; left: 0; right: 0; display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+    pointer-events: none;
+  }
+  .hud.top { top: 0; padding-top: calc(env(safe-area-inset-top, 0px) + 12px); }
+  .hud.bottom { bottom: 0; padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 14px); align-items: flex-end; }
+  .brand { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .brand b { font-family: var(--display); font-weight: 700; font-size: 20px; letter-spacing: 0.06em; }
+  .brand span { font-size: 12px; color: var(--dim); letter-spacing: 0.08em; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .btns { display: flex; gap: 8px; pointer-events: auto; }
+  .ib {
+    width: 42px; height: 42px; border-radius: 50%; border: 1px solid var(--line); background: var(--glass); color: var(--ink);
+    font: 600 17px var(--display); display: grid; place-items: center; cursor: pointer; backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+  }
+  .ib svg { width: 20px; height: 20px; }
+  .ib:focus-visible, .btn:focus-visible, .tile:focus-visible { outline: 2px solid var(--orbit); outline-offset: 2px; }
+  .ib.off { color: var(--dim); }
+  .stats { display: flex; gap: 10px; pointer-events: none; }
+  .chip {
+    background: var(--glass); border: 1px solid var(--line); border-radius: 12px; padding: 7px 11px; display: flex; flex-direction: column; gap: 1px;
+    backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+  }
+  .chip small { font-size: 10px; color: var(--dim); letter-spacing: 0.1em; text-transform: uppercase; }
+  .chip strong { font: 700 18px var(--display); font-variant-numeric: tabular-nums; }
+  .chip strong i { font-style: normal; color: var(--dim); font-weight: 500; font-size: 14px; }
+  .retry { pointer-events: auto; }
+  #hint {
+    position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(env(safe-area-inset-bottom, 0px) + 92px);
+    font-size: 14px; color: var(--ink); background: var(--glass); border: 1px solid var(--line); border-radius: 999px; padding: 8px 14px;
+    width: max-content; max-width: calc(100vw - 40px); text-align: center; line-height: 1.45; pointer-events: none; transition: opacity .4s;
+  }
+  #hint .sub { display: block; color: var(--thrust); font-size: 13px; }
+  #toast {
+    position: fixed; left: 50%; top: 38%; transform: translate(-50%, -50%); font: 700 22px var(--display); letter-spacing: 0.04em;
+    text-shadow: 0 2px 18px rgba(0,0,0,.8); pointer-events: none; opacity: 0; transition: opacity .25s; text-align: center; width: max-content; max-width: 90vw;
+  }
+  #toast small { display: block; font: 500 12px var(--body); letter-spacing: .14em; color: var(--dim); text-transform: uppercase; margin-bottom: 4px; }
+  .sheet {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 5;
+    padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+    padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 16px);
+    display: flex; justify-content: center;
+  }
+  .card {
+    width: 100%; max-width: 440px; max-height: calc(100vh - 90px); overflow-y: auto; background: rgba(10, 15, 32, 0.94); border: 1px solid var(--line); border-radius: 22px;
+    padding: 20px 20px 18px; display: flex; flex-direction: column; gap: 14px; box-shadow: 0 -10px 50px rgba(0,0,0,.5);
+    backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); animation: up .35s cubic-bezier(.2,.9,.3,1.2);
+  }
+  @keyframes up { from { transform: translateY(30px); opacity: 0; } to { transform: none; opacity: 1; } }
+  .card h2 { margin: 0; font: 700 24px var(--display); text-wrap: balance; }
+  .card p { margin: 0; line-height: 1.5; color: var(--ink); font-size: 15px; }
+  .card .muted { color: var(--dim); font-size: 13px; }
+  .stars { display: flex; gap: 10px; justify-content: center; padding: 4px 0; }
+  .stars svg { width: 48px; height: 48px; }
+  .on path { fill: var(--thrust); }
+  .stars .on path { filter: drop-shadow(0 0 8px rgba(255,181,71,.7)); }
+  .off path { fill: rgba(150,175,255,.15); }
+  .goals { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; font-size: 14px; }
+  .goals li { display: flex; gap: 10px; align-items: center; color: var(--dim); }
+  .goals li.ok { color: var(--ink); }
+  .goals li::before { content: ""; width: 9px; height: 9px; border-radius: 50%; border: 1.5px solid var(--dim); flex: none; }
+  .goals li.ok::before { background: var(--win); border-color: var(--win); }
+  .fact { background: rgba(111, 211, 255, 0.08); border: 1px solid rgba(111,211,255,.22); border-radius: 14px; padding: 12px 14px; }
+  .fact small { display: block; font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--orbit); margin-bottom: 4px; }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; }
+  .btn {
+    flex: 1 1 120px; min-height: 46px; border-radius: 14px; border: 1px solid var(--line); background: rgba(255,255,255,.04); color: var(--ink);
+    font: 600 15px var(--body); cursor: pointer;
+  }
+  .btn.go { background: var(--thrust); color: #1b1203; border-color: transparent; }
+  .tune { display: flex; flex-direction: column; gap: 14px; }
+  .tune label { display: grid; grid-template-columns: 1fr auto; gap: 6px 10px; font-size: 14px; }
+  .tune output { font-variant-numeric: tabular-nums; color: var(--dim); }
+  .tune input { grid-column: 1 / -1; width: 100%; accent-color: var(--thrust); }
+  .switch { display: flex; justify-content: space-between; align-items: center; gap: 12px; font-size: 14px; padding: 4px 0; }
+  .switch input { width: 22px; height: 22px; accent-color: var(--thrust); }
+  .world-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+  .world-head small { font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--dim); }
+  .total { font: 700 16px var(--display); color: var(--thrust); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .tile {
+    display: flex; align-items: center; gap: 10px; text-align: left; padding: 10px; border-radius: 14px; border: 1px solid var(--line);
+    background: rgba(255,255,255,.04); color: var(--ink); cursor: pointer; font: inherit; min-width: 0;
+  }
+  .tile img { width: 40px; height: 40px; flex: none; }
+  .tile .t { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .tile .t b { font: 600 14px var(--body); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tile .t small { font-size: 11px; color: var(--dim); letter-spacing: .08em; }
+  .tile .mini { display: flex; gap: 2px; }
+  .tile .mini svg { width: 13px; height: 13px; }
+  .tile.current { border-color: rgba(255,181,71,.6); }
+  .tile[disabled] { opacity: .38; cursor: default; }
+  .world { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: baseline; gap: 10px; margin-top: 6px; }
+  .world:first-child { margin-top: 0; }
+  .world small { font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--dim); }
+  .world b { display: block; font: 700 18px var(--display); }
+  .world .lock { font-size: 12px; color: var(--thrust); text-align: right; }
+  a { color: var(--orbit); }
+  /* editor and sharing */
+  .ed, .edbar { display: none; }
+  body.editing .hud, body.editing #hint { display: none; }
+  body.editing .ed, body.editing .edbar { display: flex; }
+  .ed { position: fixed; top: 0; left: 0; right: 0; align-items: center; justify-content: space-between; gap: 12px; pointer-events: none;
+    padding: calc(env(safe-area-inset-top, 0px) + 12px) max(16px, env(safe-area-inset-right, 0px)) 0 max(16px, env(safe-area-inset-left, 0px)); }
+  .ed .btns { pointer-events: auto; }
+  .edbar { position: fixed; left: 0; right: 0; bottom: 0; flex-direction: column; gap: 8px; z-index: 3;
+    padding: 10px max(12px, env(safe-area-inset-right, 0px)) calc(env(safe-area-inset-bottom, 0px) + 10px) max(12px, env(safe-area-inset-left, 0px));
+    background: linear-gradient(to top, rgba(4,6,13,.96) 70%, rgba(4,6,13,0)); }
+  .edbar .row .btn { min-height: 44px; }
+  .edsel { display: flex; flex-direction: column; gap: 7px; background: var(--glass); border: 1px solid var(--line); border-radius: 16px; padding: 10px 12px; }
+  .edsel[hidden], .edhelp[hidden] { display: none; }
+  .edhead { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .edhead b { font: 700 16px var(--display); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .edhead .pick { display: flex; gap: 6px; flex: none; }
+  .sq { width: 38px; height: 34px; border-radius: 10px; border: 1px solid var(--line); background: rgba(255,255,255,.05); color: var(--ink); font: 600 17px var(--display); cursor: pointer; }
+  .edline { display: grid; grid-template-columns: 52px 1fr; align-items: center; gap: 8px; font-size: 13px; color: var(--dim); }
+  .edline[hidden] { display: none; }
+  .edline input[type=range] { width: 100%; accent-color: var(--thrust); }
+  .seg { display: flex; gap: 6px; flex-wrap: wrap; }
+  .seg button { flex: 1 1 0; min-width: 44px; min-height: 34px; border-radius: 10px; border: 1px solid var(--line); background: rgba(255,255,255,.04); color: var(--ink); font: 600 13px var(--body); cursor: pointer; }
+  .seg button.on { background: rgba(255,181,71,.18); border-color: rgba(255,181,71,.7); color: var(--thrust); }
+  .seg button:disabled { opacity: .35; }
+  .edhelp { font-size: 13px; color: var(--dim); text-align: center; line-height: 1.4; }
+  .addgrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .addgrid .tile:disabled { opacity: .38; }
+  .field { display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--dim); }
+  .field input[type=text] { font: 600 17px var(--body); color: var(--ink); background: rgba(255,255,255,.05); border: 1px solid var(--line); border-radius: 12px; padding: 11px 12px; -webkit-user-select: text; user-select: text; }
+  .codein { font: 700 34px var(--display) !important; letter-spacing: .3em; text-align: center; text-transform: uppercase; }
+  .bigcode { font: 700 44px var(--display); letter-spacing: .22em; text-align: center; color: var(--thrust); padding: 4px 0; -webkit-user-select: text; user-select: text; }
+  .mine { display: flex; flex-direction: column; gap: 8px; }
+  .mine .tile b { font: 700 15px var(--display); letter-spacing: .12em; }
+  .err { color: #ff9a7a !important; }
+  .copybox { width: 100%; box-sizing: border-box; font: 12px var(--body); color: var(--ink); background: rgba(255,255,255,.05); border: 1px solid var(--line); border-radius: 10px; padding: 8px; -webkit-user-select: text; user-select: text; }
+  .ib[hidden] { display: none; }
+  @media (prefers-reduced-motion: reduce) { .card { animation: none; } }
+</style>
+
+<canvas id="c" aria-label="Gravsling play area"></canvas>
+
+<div class="hud top">
+  <div class="brand"><b>GRAVSLING</b><span id="lvname">1-1 · Earth to the Moon</span></div>
+  <div class="btns">
+    <button class="ib" id="backEd" aria-label="Back to the editor" title="Back to the editor" hidden>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>
+    </button>
+    <button class="ib" id="solBtn" aria-label="Watch the winning shot" title="Watch the winning shot" hidden>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/></svg>
+    </button>
+    <button class="ib" id="levelsBtn" aria-label="Levels" title="Levels">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="4" y="4" width="6" height="6" rx="1.5"/><rect x="14" y="4" width="6" height="6" rx="1.5"/><rect x="4" y="14" width="6" height="6" rx="1.5"/><rect x="14" y="14" width="6" height="6" rx="1.5"/></svg>
+    </button>
+    <button class="ib" id="snd" aria-label="Sound on or off" title="Sound">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4z"/><path id="sndwave" d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>
+    </button>
+    <button class="ib" id="tuneBtn" aria-label="Tune the feel" title="Tune the feel">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>
+    </button>
+    <button class="ib" id="aboutBtn" aria-label="About" title="About">?</button>
+  </div>
+</div>
+
+<div class="hud bottom">
+  <div class="stats">
+    <div class="chip"><small>Launches</small><strong id="launches">0<i> / par 2</i></strong></div>
+    <div class="chip"><small>Star shard</small><strong id="shard">–</strong></div>
+  </div>
+  <button class="ib retry" id="retry" aria-label="Restart level" title="Restart level">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg>
+  </button>
+</div>
+
+<div id="hint">Drag back anywhere, then let go<span class="sub">Fly through the star shard for a bonus star</span></div>
+<div id="toast"></div>
+
+<div class="ed" id="edTop">
+  <div class="brand"><b>LEVEL EDITOR</b><span id="edCount">2 of 12 objects</span></div>
+  <div class="btns">
+    <button class="ib" id="edNew" aria-label="Start a new level" title="Start a new level">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M12 12v6M9 15h6"/></svg>
+    </button>
+    <button class="ib" id="edExit" aria-label="Leave the editor" title="Leave the editor">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+    </button>
+  </div>
+</div>
+<div class="edbar" id="edBar">
+  <div class="edhelp" id="edHelp">Tap something to change it. Drag to move it, pinch to resize.</div>
+  <div class="edsel" id="edSel" hidden>
+    <div class="edhead"><b id="edName">Earth</b><span class="pick" id="edPick"><button class="sq" id="edPrev" aria-label="Previous look">‹</button><button class="sq" id="edNext" aria-label="Next look">›</button></span></div>
+    <label class="edline" id="edSizeL">Size <input type="range" id="edSize" step="1"></label>
+    <label class="edline" id="edPullL">Pull <input type="range" id="edPull" min="0.4" max="1.8" step="0.1"></label>
+    <div class="edline" id="edMoveL"><span>Moves</span><div class="seg" id="edMove"><button data-m="0">Still</button><button data-m="12">Slow</button><button data-m="6">Fast</button><button data-m="flip" aria-label="Other direction">⟲</button></div></div>
+    <div class="seg" id="edDelL"><button id="edDel">Remove it</button></div>
+  </div>
+  <div class="row"><button class="btn" id="edAdd">+ Add</button><button class="btn go" id="edTest">Test it</button></div>
+</div>
+
+<div class="sheet" id="winSheet" hidden>
+  <div class="card" role="dialog" aria-labelledby="winTitle">
+    <h2 id="winTitle">You reached the Moon</h2>
+    <div class="stars" id="winStars"></div>
+    <ul class="goals" id="winGoals"></ul>
+    <div class="fact" id="winFactBox"><small>Fun fact</small><p id="winFact"></p></div>
+    <div class="row"><button class="btn go" id="next">Next level</button></div>
+    <div class="row"><button class="btn" id="again">Play again</button><button class="btn" id="winLevels">Levels</button></div>
+  </div>
+</div>
+
+<div class="sheet" id="levelSheet" hidden>
+  <div class="card" role="dialog" aria-labelledby="levelTitle">
+    <div class="world-head"><div><small>Gravsling</small><h2 id="levelTitle">Levels</h2></div><span class="total" id="totalStars">0 / 69</span></div>
+    <div class="grid" id="levelGrid"></div>
+    <p class="muted">Beat a level to open the next one. Collect stars to open the next world.</p>
+    <div class="row"><button class="btn go" id="makeBtn">Make a level</button><button class="btn go" id="codeBtn">Play a code</button></div>
+    <div class="row"><button class="btn" id="levelsClose">Back to the game</button></div>
+  </div>
+</div>
+
+<div class="sheet" id="tuneSheet" hidden>
+  <div class="card" role="dialog" aria-labelledby="tuneTitle">
+    <h2 id="tuneTitle">Tune the feel</h2>
+    <p class="muted">Try these while you play. Tell me which settings feel best and I'll lock them in.</p>
+    <div class="tune">
+      <label for="tGravity">Gravity pull <output id="oGravity"></output><input id="tGravity" type="range" min="0.5" max="1.6" step="0.05"></label>
+      <label for="tPower">Throw power <output id="oPower"></output><input id="tPower" type="range" min="0.6" max="1.6" step="0.05"></label>
+      <label for="tAim">Aim line length <output id="oAim"></output><input id="tAim" type="range" min="0" max="3" step="0.1"></label>
+      <label for="tSpeed">Flight speed <output id="oSpeed"></output><input id="tSpeed" type="range" min="0.6" max="2" step="0.05"></label>
+    </div>
+    <label class="switch" for="tFx"><span>Sound effects</span><input id="tFx" type="checkbox"></label>
+    <label class="switch" for="tMusic"><span>Background music</span><input id="tMusic" type="checkbox"></label>
+    <div class="row"><button class="btn" id="tuneReset">Reset to default</button><button class="btn go" id="tuneDone">Done</button></div>
+  </div>
+</div>
+
+<div class="sheet" id="aboutSheet" hidden>
+  <div class="card" role="dialog" aria-labelledby="aboutTitle">
+    <h2 id="aboutTitle">Gravsling</h2>
+    <p>Fling the probe and let gravity do the steering. This test build has four worlds and 30 levels, and a level editor so you can make your own and share it with a code.</p>
+    <p>Brought to you by <a href="https://stooplight.com" target="_blank" rel="noopener">stooplight.com</a>, Vibe coded with Claude</p>
+    <p class="muted">Planet and Sun images: NASA imagery via the three.js examples, and maps from Planet Pixel Emporium. Ceres, Vesta and the moons of Jupiter, Saturn, Uranus and Neptune: NASA and USGS Astrogeology maps, Europa and Callisto maps by John van Vliet (CC BY 4.0), Saturn, Uranus and Neptune maps by Solar System Scope (CC BY 4.0), via the CosmoScout VR project. Saturn’s rings: Planet Pixel Emporium. The small asteroids are drawn from NASA Moon and Mercury imagery. Pluto (NASA) and Charon (USGS) maps via CosmoScout VR. The black hole and the far-off stars are drawn from NASA imagery of our Sun, and Kepler-16b is an artist’s impression made from Saturn’s map, since no photos of them exist up close.</p>
+    <div class="row"><button class="btn go" id="aboutDone">Back to the game</button></div>
+  </div>
+</div>
+
+<div class="sheet" id="addSheet" hidden>
+  <div class="card" role="dialog" aria-labelledby="addTitle">
+    <div class="world-head"><h2 id="addTitle">Add to your level</h2><span class="total" id="addCount"></span></div>
+    <div class="addgrid" id="addGrid">
+      <button class="tile" data-add="planet"><img src="assets/earth.webp" alt=""><span class="t"><b>Planet</b><small>Big pull</small></span></button>
+      <button class="tile" data-add="moon"><img src="assets/moon.webp" alt=""><span class="t"><b>Moon</b><small>Small pull</small></span></button>
+      <button class="tile" data-add="star"><img src="assets/star_yellow.webp" alt=""><span class="t"><b>Star</b><small>Bright and heavy</small></span></button>
+      <button class="tile" data-add="rock"><img src="assets/rock1.webp" alt=""><span class="t"><b>Asteroid</b><small>In the way</small></span></button>
+      <button class="tile" data-add="hole"><img src="assets/blackhole.webp" alt=""><span class="t"><b>Black hole</b><small>Swallows you</small></span></button>
+      <button class="tile" data-add="fuel"><span class="t"><b>Fuel</b><small>One mid-air nudge</small></span></button>
+      <button class="tile" data-add="shard"><span class="t"><b>Star shard</b><small>Bonus star</small></span></button>
+    </div>
+    <div class="row"><button class="btn" id="addClose">Back</button></div>
+  </div>
+</div>
+
+<div class="sheet" id="shareSheet" hidden>
+  <div class="card" role="dialog" aria-labelledby="shareTitle">
+    <h2 id="shareTitle">You beat your level</h2>
+    <div id="shForm">
+      <label class="field" for="shName">Level name<input type="text" id="shName" maxlength="28" autocomplete="off" placeholder="My level"></label>
+      <div class="field" style="margin-top:12px">Par: launches for the second star<div class="seg" id="shPar"><button data-p="1">1</button><button data-p="2">2</button><button data-p="3">3</button><button data-p="4">4</button><button data-p="5">5</button></div></div>
+    </div>
+    <div id="shOut" hidden><p class="muted">Your share code</p><div class="bigcode" id="shCode"></div></div>
+    <p class="muted" id="shMsg">Anyone can type the code in to play it. Your winning shot is saved with it, so players can watch it if they get stuck.</p>
+    <div class="row" id="shGetRow"><button class="btn go" id="shGet">Get a share code</button></div>
+    <div class="row" id="shDoneRow" hidden><button class="btn go" id="shShare">Share the link</button><button class="btn" id="shCopy">Copy the code</button></div>
+    <div class="row"><button class="btn" id="shLink">Copy a link instead</button><button class="btn" id="shEdit">Back to the editor</button></div>
+  </div>
+</div>
+
+<div class="sheet" id="codeSheet" hidden>
+  <div class="card" role="dialog" aria-labelledby="codeTitle">
+    <h2 id="codeTitle">Play a level code</h2>
+    <label class="field" for="codeIn">Type the 4-letter code<input type="text" id="codeIn" class="codein" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="K7Q2"></label>
+    <p class="muted" id="codeMsg"></p>
+    <div class="row"><button class="btn go" id="codeGo">Play it</button></div>
+    <div class="field" id="mineWrap" hidden>Levels you shared<div class="mine" id="mine"></div></div>
+    <div class="row"><button class="btn" id="codeBack">Back</button></div>
+  </div>
+</div>
+
+<script>
+/*CORE START*/
+const WORLD = { w: 600, h: 1000, margin: 260 };
+const DT = 1 / 120, MAX_FLIGHT = 14, PROBE_R = 7, MAX_DRAG = 150, BASE_SPEED = 260;
+// a probe that stays past the screen edge this long has flown away: end the shot instead of waiting
+const OFF_LIMIT = 2;
+function attractors(lv) { return lv.bodies.concat([lv.target]); }
+// where a body is at flight time t: still, sliding back and forth between two points, or circling a centre
+function bodyAt(b, t) {
+  const m = b.move; if (!m) return b;
+  if (m.orbit) { const a = (m.phase || 0) * 2 * Math.PI + 2 * Math.PI * t / m.period; return { x: m.cx + Math.cos(a) * m.R, y: m.cy + Math.sin(a) * m.R }; }
+  const s = 0.5 - 0.5 * Math.cos(2 * Math.PI * (t / m.period + (m.phase || 0)));
+  return { x: b.x + (m.x2 - b.x) * s, y: b.y + (m.y2 - b.y) * s };
+}
+function launchVel(angle, power, tune) {
+  const sp = BASE_SPEED * tune.power * power;
+  return { vx: Math.cos(angle) * sp, vy: Math.sin(angle) * sp };
+}
+// one fixed step; returns null or an event string
+function stepProbe(p, lv, tune) {
+  let ax = 0, ay = 0;
+  for (const b of attractors(lv)) {
+    const q = bodyAt(b, p.t), dx = q.x - p.x, dy = q.y - p.y, d2 = dx * dx + dy * dy + 400;
+    const k = b.mu * tune.gravity / (d2 * Math.sqrt(d2));
+    ax += dx * k; ay += dy * k;
+  }
+  p.vx += ax * DT; p.vy += ay * DT; p.x += p.vx * DT; p.y += p.vy * DT; p.t += DT;
+  const t = lv.target, tq = bodyAt(t, p.t), tx = p.x - tq.x, ty = p.y - tq.y;
+  if (tx * tx + ty * ty < t.zone * t.zone) return 'win';
+  for (const b of lv.bodies) {
+    const q = bodyAt(b, p.t), dx = p.x - q.x, dy = p.y - q.y;
+    // a black hole only takes you once you are past its edge; anything else you just hit
+    if (b.hole) { if (dx * dx + dy * dy < b.r * b.r) return 'hole:' + b.name; }
+    else if (dx * dx + dy * dy < (b.r + PROBE_R) ** 2) return 'crash:' + b.name;
+  }
+  const m = WORLD.margin;
+  if (p.x < -m || p.x > WORLD.w + m || p.y < -m || p.y > WORLD.h + m) return 'lost';
+  if (p.t > MAX_FLIGHT) return 'lost';
+  p.off = (p.x < -12 || p.x > WORLD.w + 12 || p.y < -60 || p.y > WORLD.h + 60) ? (p.off || 0) + DT : 0;
+  if (p.off > OFF_LIMIT) return 'lost';
+  return null;
+}
+// World 4 fuel: fly through the canister, then one tap mid-flight gives a small push toward where you tapped
+const NUDGE = 110;
+function touchesFuel(p, lv) { const k = lv.fuel; if (!k) return false; const dx = p.x - k.x, dy = p.y - k.y; return dx * dx + dy * dy < (k.r + PROBE_R + 4) ** 2; }
+function nudge(p, tx, ty) { const dx = tx - p.x, dy = ty - p.y, l = Math.hypot(dx, dy) || 1; p.vx += dx / l * NUDGE; p.vy += dy / l * NUDGE; }
+function touchesPickup(p, lv) { const k = lv.pickup; if (!k) return false; const dx = p.x - k.x, dy = p.y - k.y; return dx * dx + dy * dy < (k.r + PROBE_R + 4) ** 2; }
+/*CORE END*/
+/*CUSTOM START*/
+// ---------- player-made levels ----------
+// A level is saved as a small "spec". The game and the server both turn a spec into a playable level
+// with buildLevel(), so the server can replay the maker's winning shot and know the level can be beaten.
+// spec: { v: 1, n: name, par, s: [x, y], t: [look, x, y, r, orbit], b: [[look, x, y, r, pull, orbit], ...], f: [x, y] or 0, k: [x, y] or 0 }
+// orbit: 0, or [index of the body it circles, seconds per lap]; a minus lap time circles the other way.
+const LOOKS = {
+  earth: ['Earth', 'planet'], mars: ['Mars', 'planet'], venus: ['Venus', 'planet'], mercury: ['Mercury', 'planet'],
+  jupiter: ['Jupiter', 'planet'], saturn: ['Saturn', 'planet'], uranus: ['Uranus', 'planet'], neptune: ['Neptune', 'planet'],
+  pluto: ['Pluto', 'planet'], ceres: ['Ceres', 'planet'], kepler16b: ['Kepler-16b', 'planet'],
+  moon: ['the Moon', 'planet'], io: ['Io', 'planet'], europa: ['Europa', 'planet'], ganymede: ['Ganymede', 'planet'], callisto: ['Callisto', 'planet'],
+  titan: ['Titan', 'planet'], mimas: ['Mimas', 'planet'], enceladus: ['Enceladus', 'planet'], miranda: ['Miranda', 'planet'], ariel: ['Ariel', 'planet'],
+  titania: ['Titania', 'planet'], triton: ['Triton', 'planet'], charon: ['Charon', 'planet'], vesta: ['Vesta', 'planet'],
+  sun: ['the Sun', 'star'], star_yellow: ['a yellow star', 'star'], star_orange: ['an orange star', 'star'], star_red: ['a red dwarf', 'star'], star_blue: ['a blue star', 'star'],
+  rock1: ['an asteroid', 'rock'], rock2: ['an asteroid', 'rock'], rock3: ['an asteroid', 'rock'], rock4: ['an asteroid', 'rock'],
+  blackhole: ['a black hole', 'hole'],
+};
+const LOOK_SETS = {
+  planet: ['earth', 'mars', 'venus', 'mercury', 'jupiter', 'saturn', 'uranus', 'neptune', 'pluto', 'ceres', 'kepler16b'],
+  moon: ['moon', 'io', 'europa', 'ganymede', 'callisto', 'titan', 'mimas', 'enceladus', 'miranda', 'ariel', 'titania', 'triton', 'charon', 'vesta'],
+  star: ['sun', 'star_yellow', 'star_orange', 'star_red', 'star_blue'],
+  rock: ['rock1', 'rock2', 'rock3', 'rock4'],
+  hole: ['blackhole'],
+};
+const MAX_BODIES = 12, NAME_MAX = 28;
+const SIZE = { planet: [14, 110], star: [16, 120], rock: [10, 40], hole: [10, 26] };
+const PULL = [0.4, 1.8];
+const clampN = (v, a, b) => Math.min(b, Math.max(a, v));
+function numIn(v, a, b, what) { v = +v; if (!Number.isFinite(v)) throw new Error('Bad ' + what); return clampN(v, a, b); }
+function lookKind(look) { const L = LOOKS[look]; if (!L) throw new Error('Unknown object: ' + String(look).slice(0, 20)); return L[1]; }
+function bodyMu(kind, r, pull) { return kind === 'rock' ? 40 * r * r : kind === 'hole' ? 14000 * r * r * pull : 360 * r * r * pull; }
+const targetZone = r => Math.max(28, Math.round(r + 16));
+function cleanName(s) {
+  s = String(s == null ? '' : s).normalize('NFC').replace(/[\u0000-\u001f\u007f-\u009f​-‏‪-‮⁦-⁩]/g, '').replace(/\s+/g, ' ').trim();
+  return Array.from(s).slice(0, NAME_MAX).join('').trim() || 'Untitled level';
+}
+// check every field and round it, so a spec from anywhere becomes a safe, exact level
+function cleanSpec(sp) {
+  if (!sp || typeof sp !== 'object') throw new Error('No level');
+  const xy = (p, what) => { if (!Array.isArray(p)) throw new Error('Bad ' + what); return [Math.round(numIn(p[0], 0, WORLD.w, what)), Math.round(numIn(p[1], 0, WORLD.h, what))]; };
+  const bodiesIn = Array.isArray(sp.b) ? sp.b : [];
+  if (bodiesIn.length > MAX_BODIES) throw new Error('Too many objects (the most is ' + MAX_BODIES + ')');
+  const b = bodiesIn.map((q, i) => {
+    if (!Array.isArray(q)) throw new Error('Bad object');
+    const kind = lookKind(q[0]), [x, y] = xy([q[1], q[2]], 'position'), sz = SIZE[kind];
+    return [q[0], x, y, Math.round(numIn(q[3], sz[0], sz[1], 'size')), Math.round(numIn(q[4] == null ? 1 : q[4], PULL[0], PULL[1], 'pull') * 10) / 10, q[5]];
+  });
+  // a body can circle another only if that one stands still
+  const raw = b.map(q => q[5]), still = raw.map(o => !(Array.isArray(o) && o.length));
+  const orbit = (o, self) => {
+    if (!Array.isArray(o) || !o.length) return 0;
+    const c = Math.round(+o[0]); if (!(c >= 0 && c < b.length) || c === self || !still[c]) return 0;
+    let per = Math.round(numIn(o[1], -20, 20, 'lap time') * 2) / 2; if (Math.abs(per) < 3) per = per < 0 ? -3 : 3;
+    return [c, per];
+  };
+  b.forEach((q, i) => { q[5] = orbit(raw[i], i); });
+  const t0 = sp.t; if (!Array.isArray(t0)) throw new Error('No target');
+  const tk = lookKind(t0[0]); if (tk === 'rock' || tk === 'hole') throw new Error('The target must be a planet, moon or star');
+  const [tx, ty] = xy([t0[1], t0[2]], 'target');
+  const t = [t0[0], tx, ty, Math.round(numIn(t0[3], 14, 60, 'target size')), orbit(t0[4], -1)];
+  return {
+    v: 1, n: cleanName(sp.n), par: Math.round(numIn(sp.par == null ? 3 : sp.par, 1, 5, 'par')),
+    s: xy(sp.s, 'start'), t, b,
+    f: Array.isArray(sp.f) ? xy(sp.f, 'fuel') : 0, k: Array.isArray(sp.k) ? xy(sp.k, 'star shard') : 0,
+  };
+}
+function orbitMove(x, y, o, bodies) {
+  const c = bodies[o[0]], dx = x - c.x, dy = y - c.y;
+  return { orbit: true, cx: c.x, cy: c.y, R: Math.max(1, Math.hypot(dx, dy)), period: o[1], phase: Math.atan2(dy, dx) / (2 * Math.PI) };
+}
+// a cleaned spec to a level the game can play
+function buildLevel(sp) {
+  const still = sp.b.map(q => ({ x: q[1], y: q[2] }));
+  const bodies = sp.b.map(q => {
+    const [look, x, y, r, pull, o] = q, kind = LOOKS[look][1];
+    const body = { id: look, name: LOOKS[look][0], x, y, r, mu: bodyMu(kind, r, pull) };
+    if (kind === 'rock') body.rock = true; else if (kind === 'hole') body.hole = true; else if (kind === 'star') body.sun = true;
+    if (o) body.move = orbitMove(x, y, o, still);
+    return body;
+  });
+  const [tl, tx, ty, tr, to] = sp.t;
+  const target = { id: tl, name: LOOKS[tl][0], x: tx, y: ty, r: tr, mu: 180 * tr * tr, zone: targetZone(tr) };
+  if (LOOKS[tl][1] === 'star') target.sun = true;
+  if (to) target.move = orbitMove(tx, ty, to, still);
+  const lv = { id: 'custom', name: sp.n, par: sp.par, start: { x: sp.s[0], y: sp.s[1] }, bodies, target, fact: '' };
+  if (sp.f) lv.fuel = { x: sp.f[0], y: sp.f[1], r: 14 };
+  if (sp.k) lv.pickup = { x: sp.k[0], y: sp.k[1], r: 15 };
+  return lv;
+}
+// the maker's winning shot: launch angle and power, their gravity and throw settings, and the fuel tap if they used one
+function cleanSol(s) {
+  if (!s || typeof s !== 'object') throw new Error('No winning shot');
+  const out = { a: numIn(s.a, -10, 10, 'angle'), p: numIn(s.p, 0.01, 1, 'power'), g: numIn(s.g, 0.5, 1.6, 'gravity'), w: numIn(s.w, 0.6, 1.6, 'throw'), n: 0 };
+  if (Array.isArray(s.n)) out.n = [Math.round(numIn(s.n[0], 0, MAX_FLIGHT / DT, 'tap time')), numIn(s.n[1], -2000, 2000, 'tap'), numIn(s.n[2], -2000, 2000, 'tap')];
+  return out;
+}
+// fly the saved shot exactly the way the game does; returns how it ends
+function runShot(lv, sol, onStep) {
+  const tn = { gravity: sol.g, power: sol.w }, v = launchVel(sol.a, sol.p, tn);
+  const p = { x: lv.start.x, y: lv.start.y, vx: v.vx, vy: v.vy, t: 0 };
+  let fuel = 0, steps = 0, ev = null;
+  while (!ev && steps < MAX_FLIGHT / DT + 10) {
+    if (sol.n && fuel === 1 && steps === sol.n[0]) { nudge(p, sol.n[1], sol.n[2]); fuel = 2; }
+    ev = stepProbe(p, lv, tn); steps++;
+    if (fuel === 0 && touchesFuel(p, lv)) fuel = 1;
+    if (onStep) onStep(p);
+  }
+  return ev || 'lost';
+}
+/*CUSTOM END*/
+/*LEVELS START*/
+// mu ~ 357 * r^2 for a rocky planet; small moons a bit less
+// World 2: the asteroid belt. Rocks are obstacles with almost no pull.
+const R = (id, x, y, r, move) => ({ id, name: 'an asteroid', rock: true, x, y, r, mu: 40 * r * r, ...(move ? { move } : {}) });
+// World 3: the gas giants. Big pulls, and moons that circle them.
+const O = (cx, cy, R, period, phase) => ({ orbit: true, cx, cy, R, period, phase });
+const LEVELS = [
+  { id: '1-1', name: 'Earth to the Moon', par: 2, tutorial: true,
+    start: { x: 300, y: 900 },
+    bodies: [{ id: 'earth', name: 'Earth', x: 300, y: 560, r: 82, mu: 2.4e6 }],
+    target: { id: 'moon', name: 'the Moon', x: 300, y: 165, r: 26, mu: 1.2e5, zone: 44 },
+    pickup: { x: 455, y: 470, r: 15 },
+    fact: 'The Moon drifts about 3.8 centimeters farther from Earth every year. Astronauts left mirrors on it that let scientists measure that with lasers.' },
+  { id: '1-2', name: 'Venus Flyby', par: 2,
+    start: { x: 110, y: 900 },
+    bodies: [{ id: 'venus', name: 'Venus', x: 250, y: 520, r: 76, mu: 2.05e6 }],
+    target: { id: 'earth', name: 'Earth', x: 470, y: 150, r: 40, mu: 5.0e5, zone: 58 },
+    pickup: { x: 105, y: 430, r: 15 },
+    fact: 'Mariner 10 swung past Venus in 1974 to bend its path toward Mercury. It was the first spacecraft to use a planet\u2019s gravity this way.' },
+  { id: '1-3', name: 'Mercury Run', par: 2,
+    start: { x: 120, y: 920 },
+    bodies: [{ id: 'sun', name: 'the Sun', x: 730, y: 520, r: 170, mu: 7.5e6, sun: true }],
+    target: { id: 'mercury', name: 'Mercury', x: 150, y: 120, r: 24, mu: 1.0e5, zone: 42 },
+    pickup: { x: 58, y: 560, r: 15 },
+    fact: 'Mercury is the closest planet to the Sun, but Venus is hotter. Its thick carbon dioxide air traps the heat.' },
+  { id: '1-4', name: 'Twin Worlds', par: 2,
+    start: { x: 300, y: 920 },
+    bodies: [{ id: 'earth', name: 'Earth', x: 175, y: 470, r: 70, mu: 1.75e6 }, { id: 'venus', name: 'Venus', x: 435, y: 580, r: 66, mu: 1.55e6 }],
+    target: { id: 'moon', name: 'the Moon', x: 320, y: 140, r: 26, mu: 1.2e5, zone: 42 },
+    pickup: { x: 535, y: 565, r: 15 },
+    fact: 'Venus and Earth are near twins in size. Venus is about 95 percent as wide as Earth.' },
+  { id: '1-5', name: 'The Long Way Round', par: 3,
+    start: { x: 300, y: 920 },
+    bodies: [{ id: 'venus', name: 'Venus', x: 300, y: 560, r: 100, mu: 3.4e6 }, { id: 'moon', name: 'the Moon', x: 470, y: 320, r: 24, mu: 1.4e5 }],
+    target: { id: 'mars', name: 'Mars', x: 300, y: 170, r: 38, mu: 4.0e5, zone: 54 },
+    pickup: { x: 100, y: 330, r: 15 },
+    fact: 'Olympus Mons on Mars is about 22 kilometers tall, roughly two and a half times the height of Mount Everest.' },
+  { id: '1-6', name: 'Sun Skimmer', par: 3,
+    start: { x: 300, y: 940 },
+    bodies: [{ id: 'sun', name: 'the Sun', x: 300, y: 560, r: 115, mu: 5.5e6, sun: true }],
+    target: { id: 'mercury', name: 'Mercury', x: 300, y: 115, r: 24, mu: 1.0e5, zone: 40 },
+    pickup: { x: 470, y: 560, r: 15 },
+    fact: 'Sunlight takes about 8 minutes and 20 seconds to reach Earth. When you look at the Sun, you see it as it was 8 minutes ago.' },
+  { id: '1-7', name: 'Moon Hop', par: 3,
+    start: { x: 520, y: 930 },
+    bodies: [{ id: 'earth', name: 'Earth', x: 330, y: 640, r: 80, mu: 2.3e6 }, { id: 'moon', name: 'the Moon', x: 170, y: 360, r: 26, mu: 1.6e5 }],
+    target: { id: 'mars', name: 'Mars', x: 460, y: 140, r: 36, mu: 3.8e5, zone: 52 },
+    pickup: { x: 216, y: 545, r: 15 },
+    fact: 'Mars looks like it loops backward in our sky about every 26 months. It is really Earth passing it on the inside track.' },
+  { id: '1-8', name: 'Grand Tour', par: 3,
+    start: { x: 480, y: 930 },
+    bodies: [{ id: 'sun', name: 'the Sun', x: 760, y: -60, r: 200, mu: 8.0e6, sun: true }, { id: 'venus', name: 'Venus', x: 200, y: 560, r: 62, mu: 1.4e6 }, { id: 'earth', name: 'Earth', x: 420, y: 360, r: 56, mu: 1.1e6 }],
+    target: { id: 'mars', name: 'Mars', x: 120, y: 140, r: 34, mu: 3.5e5, zone: 50 },
+    pickup: { x: 135, y: 680, r: 15 },
+    fact: 'Earth is the densest planet in the solar system. Its heavy iron core packs more mass into each bit of space than any other world.' },
+  { id: '2-1', name: 'Into the Belt', par: 2,
+    start: { x: 300, y: 920 },
+    bodies: [{ id: 'mars', name: 'Mars', x: 190, y: 580, r: 64, mu: 1.5e6 }, R('rock1', 430, 430, 22), R('rock2', 350, 300, 16), R('rock4', 520, 250, 18)],
+    target: { id: 'ceres', name: 'Ceres', x: 420, y: 150, r: 34, mu: 3.0e5, zone: 58 },
+    pickup: { x: 90, y: 490, r: 15 },
+    fact: 'The asteroid belt sits between Mars and Jupiter. It is not crowded like in the movies: neighbouring rocks are often about a million kilometers apart.' },
+  { id: '2-2', name: 'Thread the Rocks', par: 2,
+    start: { x: 300, y: 920 },
+    bodies: [{ id: 'ceres', name: 'Ceres', x: 300, y: 330, r: 40, mu: 6e5 },
+      R('rock1', 30, 520, 26), R('rock3', 95, 505, 22), R('rock2', 185, 525, 24), R('rock4', 375, 515, 24), R('rock1', 450, 530, 20), R('rock3', 520, 510, 22), R('rock2', 585, 525, 22)],
+    target: { id: 'vesta', name: 'Vesta', x: 300, y: 150, r: 30, mu: 2.0e5, zone: 50 },
+    pickup: { x: 140, y: 420, r: 15 },
+    fact: 'Vesta is the brightest asteroid. On a very dark night it can sometimes be seen without a telescope.' },
+  { id: '2-3', name: 'Ceres Landing', par: 3,
+    start: { x: 480, y: 930 },
+    bodies: [{ id: 'mars', name: 'Mars', x: 250, y: 640, r: 62, mu: 1.5e6 },
+      R('rock2', 360, 400, 24), R('rock1', 430, 360, 20), R('rock4', 470, 440, 18), R('rock3', 330, 320, 16), R('rock2', 400, 280, 18)],
+    target: { id: 'ceres', name: 'Ceres', x: 230, y: 170, r: 36, mu: 3.5e5, zone: 52 },
+    pickup: { x: 60, y: 720, r: 15 },
+    fact: 'Ceres is the biggest thing in the asteroid belt, about 940 kilometers across. NASA’s Dawn probe found bright patches of salt in one of its craters.' },
+  { id: '2-4', name: 'Mind the Gap', par: 2,
+    start: { x: 300, y: 920 },
+    bodies: [{ id: 'ceres', name: 'Ceres', x: 490, y: 300, r: 36, mu: 5e5 },
+      R('rock1', 40, 500, 26), R('rock3', 115, 490, 24), R('rock2', 190, 505, 24), R('rock4', 410, 505, 24), R('rock1', 485, 490, 22), R('rock3', 560, 505, 24),
+      R('rock2', 245, 500, 20, { x2: 360, y2: 500, period: 3 })],
+    target: { id: 'vesta', name: 'Vesta', x: 300, y: 150, r: 30, mu: 2.0e5, zone: 46 },
+    pickup: { x: 235, y: 390, r: 15 },
+    fact: 'All the asteroids in the belt put together weigh only about 3 percent as much as our Moon.' },
+  { id: '2-5', name: 'Jupiter\u2019s Pull', par: 3,
+    start: { x: 160, y: 930 },
+    bodies: [{ id: 'jupiter', name: 'Jupiter', x: 640, y: 520, r: 140, mu: 6.5e6 },
+      R('rock1', 300, 640, 22), R('rock4', 350, 560, 18), R('rock2', 300, 470, 24), R('rock3', 380, 420, 18), R('rock1', 250, 360, 16), R('rock2', 160, 470, 18)],
+    target: { id: 'ceres', name: 'Ceres', x: 450, y: 130, r: 34, mu: 3.0e5, zone: 54 },
+    pickup: { x: 75, y: 590, r: 15 },
+    fact: 'Jupiter\u2019s strong pull keeps stirring the asteroid belt. That is probably why its rocks never clumped together into a planet.' },
+  { id: '2-6', name: 'Ceres Guard', par: 3,
+    start: { x: 300, y: 930 },
+    bodies: [{ id: 'ceres', name: 'Ceres', x: 300, y: 470, r: 46, mu: 7e5 },
+      R('rock2', 410, 470, 18, { orbit: true, cx: 300, cy: 470, R: 110, period: 5, phase: 0 }),
+      R('rock4', 190, 470, 18, { orbit: true, cx: 300, cy: 470, R: 110, period: 5, phase: 0.5 })],
+    target: { id: 'vesta', name: 'Vesta', x: 300, y: 130, r: 30, mu: 2.0e5, zone: 46 },
+    pickup: { x: 110, y: 330, r: 15 },
+    fact: 'Ceres was found in 1801 by Giuseppe Piazzi. People called it a planet for about 50 years, until many more like it turned up.' },
+  { id: '2-7', name: 'Moving Asteroid Field', par: 3,
+    start: { x: 300, y: 930 },
+    bodies: [{ id: 'mars', name: 'Mars', x: 120, y: 740, r: 50, mu: 1.0e6 },
+      R('rock1', 80, 600, 22, { x2: 520, y2: 600, period: 6 }),
+      R('rock2', 520, 470, 20, { x2: 80, y2: 470, period: 5 }),
+      R('rock3', 120, 340, 24, { x2: 480, y2: 340, period: 4 }),
+      R('rock4', 450, 230, 16, { x2: 450, y2: 400, period: 3.5 })],
+    target: { id: 'ceres', name: 'Ceres', x: 300, y: 130, r: 34, mu: 3.0e5, zone: 54 },
+    pickup: { x: 75, y: 515, r: 15 },
+    fact: 'Some asteroids have moons. The asteroid Ida has a tiny moon called Dactyl, spotted by the Galileo probe in 1993.' },
+  { id: '2-8', name: 'Belt Run', par: 3,
+    start: { x: 500, y: 930 },
+    bodies: [{ id: 'mars', name: 'Mars', x: 330, y: 720, r: 60, mu: 1.5e6 },
+      R('rock1', 60, 520, 24), R('rock3', 140, 500, 22), R('rock2', 420, 505, 24), R('rock4', 520, 520, 22),
+      R('rock2', 220, 510, 18, { x2: 340, y2: 510, period: 3.5 }),
+      R('rock4', 335, 190, 16, { orbit: true, cx: 230, cy: 190, R: 105, period: 4.5, phase: 0.25 })],
+    target: { id: 'ceres', name: 'Ceres', x: 230, y: 190, r: 36, mu: 3.5e5, zone: 58 },
+    pickup: { x: 175, y: 620, r: 15 },
+    fact: 'NASA\u2019s Dawn was the first spacecraft to orbit two different worlds beyond Earth. It circled Vesta first, then flew on to Ceres.' },
+  { id: '3-1', name: 'Jupiter Swing', par: 2,
+    start: { x: 300, y: 930 },
+    bodies: [{ id: 'jupiter', name: 'Jupiter', x: 300, y: 540, r: 105, mu: 4.0e6 },
+      { id: 'io', name: 'Io', x: 465, y: 540, r: 18, mu: 9e4, move: O(300, 540, 165, 7, 0) }],
+    target: { id: 'europa', name: 'Europa', x: 300, y: 115, r: 22, mu: 8e4, zone: 46 },
+    pickup: { x: 70, y: 540, r: 15 },
+    fact: 'Jupiter is so big that more than 1,300 Earths could fit inside it.' },
+  { id: '3-2', name: 'Catch Europa', par: 3,
+    start: { x: 480, y: 930 },
+    bodies: [{ id: 'jupiter', name: 'Jupiter', x: 110, y: 560, r: 100, mu: 3.8e6 },
+      { id: 'io', name: 'Io', x: 0, y: 0, r: 18, mu: 8e4, move: O(110, 560, 190, 7, 0.1) },
+      { id: 'ganymede', name: 'Ganymede', x: 0, y: 0, r: 24, mu: 1.2e5, move: O(110, 560, 410, 20, 0.95) }],
+    target: { id: 'europa', name: 'Europa', x: 110, y: 260, r: 22, mu: 5e4, zone: 26, move: O(110, 560, 300, 9, 0.75) },
+    pickup: { x: 290, y: 330, r: 15 },
+    fact: 'Under Europa’s icy crust lies a salty ocean that may hold twice as much water as all of Earth’s oceans.' },
+  { id: '3-3', name: 'Saturn’s Rings', par: 2,
+    start: { x: 480, y: 930 },
+    bodies: [{ id: 'saturn', name: 'Saturn', x: 330, y: 520, r: 70, mu: 2.8e6 }],
+    target: { id: 'titan', name: 'Titan', x: 140, y: 140, r: 30, mu: 2.0e5, zone: 50 },
+    pickup: { x: 540, y: 400, r: 15 },
+    fact: 'Saturn’s rings are about 270,000 kilometers wide but in most places only about 10 meters thick.' },
+  { id: '3-4', name: 'Enceladus Geysers', par: 3,
+    start: { x: 300, y: 940 },
+    bodies: [{ id: 'saturn', name: 'Saturn', x: 300, y: 520, r: 72, mu: 2.8e6 },
+      { id: 'mimas', name: 'Mimas', x: 300, y: 380, r: 16, mu: 5e4, move: O(300, 520, 140, 5, 0.75) },
+      { id: 'titan', name: 'Titan', x: 530, y: 520, r: 28, mu: 4.0e5, move: O(300, 520, 230, 11, 0) }],
+    target: { id: 'enceladus', name: 'Enceladus', x: 470, y: 120, r: 18, mu: 6e4, zone: 44 },
+    pickup: { x: 90, y: 300, r: 15 },
+    fact: 'Enceladus shoots jets of water ice into space from cracks near its south pole. Some of that ice ends up in one of Saturn’s rings.' },
+  { id: '3-5', name: 'Sideways Uranus', par: 3,
+    start: { x: 130, y: 930 },
+    bodies: [{ id: 'uranus', name: 'Uranus', x: 320, y: 480, r: 85, mu: 3.0e6 },
+      { id: 'ariel', name: 'Ariel', x: 0, y: 0, r: 18, mu: 5e4, move: O(320, 480, 250, 12, 0.3) },
+      { id: 'titania', name: 'Titania', x: 0, y: 0, r: 22, mu: 8e4, move: O(320, 480, 330, 18, 0.55) }],
+    target: { id: 'miranda', name: 'Miranda', x: 320, y: 300, r: 18, mu: 4e4, zone: 22, move: O(320, 480, 150, 5.5, 0.75) },
+    pickup: { x: 75, y: 640, r: 15 },
+    fact: 'Uranus is tipped on its side, so each pole gets about 42 years of sunlight followed by 42 years of darkness.' },
+  { id: '3-6', name: 'Triton Goes Backward', par: 3,
+    start: { x: 480, y: 940 },
+    bodies: [{ id: 'neptune', name: 'Neptune', x: 280, y: 500, r: 85, mu: 3.2e6 }],
+    target: { id: 'triton', name: 'Triton', x: 280, y: 290, r: 20, mu: 5e4, zone: 24, move: O(280, 500, 200, -6.5, 0.75) },
+    pickup: { x: 70, y: 700, r: 15 },
+    fact: 'Triton circles Neptune the opposite way to the planet’s spin. It is the only big moon in the solar system that does this.' },
+  { id: '3-7', name: 'Giant Hop', par: 3,
+    start: { x: 520, y: 940 },
+    bodies: [{ id: 'jupiter', name: 'Jupiter', x: 110, y: 700, r: 95, mu: 3.8e6 },
+      { id: 'io', name: 'Io', x: 260, y: 700, r: 16, mu: 8e4, move: O(110, 700, 150, 6, 0) },
+      { id: 'saturn', name: 'Saturn', x: 450, y: 360, r: 62, mu: 2.3e6 },
+      { id: 'enceladus', name: 'Enceladus', x: 0, y: 0, r: 14, mu: 3e4, move: O(450, 360, 120, -5, 0.25) }],
+    target: { id: 'titan', name: 'Titan', x: 450, y: 190, r: 26, mu: 1.2e5, zone: 30, move: O(450, 360, 180, 7, 0.75) },
+    pickup: { x: 320, y: 430, r: 15 },
+    fact: 'Titan is the only moon with thick air. Its air is denser than Earth’s, and it has lakes and rain made of liquid methane.' },
+  // World 4: deep space. Shorter aim line (aim), black holes (hole: fall past the edge and it's over), fuel for one mid-flight nudge.
+  { id: '4-1', name: 'Pluto Run', par: 2, aim: 0.45, note: 'Out here your aim line is shorter',
+    start: { x: 480, y: 940 },
+    bodies: [{ id: 'neptune', name: 'Neptune', x: 220, y: 560, r: 80, mu: 3.2e6 }],
+    target: { id: 'pluto', name: 'Pluto', x: 470, y: 130, r: 20, mu: 6e4, zone: 34 },
+    pickup: { x: 70, y: 420, r: 15 },
+    fact: 'New Horizons flew past Pluto in 2015, nine and a half years after it launched. It took photos of a huge heart-shaped plain of nitrogen ice.' },
+  { id: '4-2', name: 'Pluto and Charon', par: 3, aim: 0.45, fuelLabel: true, note: 'Grab the fuel, then tap mid-flight to nudge',
+    start: { x: 300, y: 940 },
+    bodies: [{ id: 'pluto', name: 'Pluto', x: 0, y: 0, r: 30, mu: 4e5, move: O(300, 420, 30, 8, 0.25) }],
+    target: { id: 'charon', name: 'Charon', x: 0, y: 0, r: 18, mu: 1e5, zone: 26, move: O(300, 420, 150, 8, 0.75) },
+    fuel: { x: 300, y: 720, r: 14 },
+    pickup: { x: 140, y: 560, r: 15 },
+    fact: 'Pluto and Charon circle a point in the empty space between them, so they are sometimes called a double planet. Charon is about half as wide as Pluto.' },
+  { id: '4-3', name: 'Black Hole Edge', par: 3, aim: 0.4, note: 'Fly close, but don’t fall in',
+    start: { x: 520, y: 940 },
+    bodies: [{ id: 'blackhole', name: 'Gaia BH1', hole: true, x: 300, y: 520, r: 16, mu: 4.5e6 }],
+    target: { id: 'star_yellow', name: 'Gaia BH1’s star', sun: true, x: 120, y: 150, r: 30, mu: 2e5, zone: 40 },
+    pickup: { x: 90, y: 600, r: 15 },
+    fact: 'Gaia BH1 is the closest black hole we know of, about 1,560 light-years away. Astronomers found it in 2022 by watching a Sun-like star wobble around something they could not see.' },
+  { id: '4-4', name: 'Twin-Star Dance', par: 3, aim: 0.4,
+    start: { x: 120, y: 940 },
+    bodies: [{ id: 'star_orange', name: 'Kepler-16 A', sun: true, x: 0, y: 0, r: 48, mu: 2.8e6, move: O(300, 470, 45, 7, 0) },
+      { id: 'star_red', name: 'Kepler-16 B', sun: true, x: 0, y: 0, r: 28, mu: 1.0e6, move: O(300, 470, 160, 7, 0.5) }],
+    target: { id: 'kepler16b', name: 'Kepler-16b', x: 330, y: 110, r: 30, mu: 2e5, zone: 40 },
+    fuel: { x: 80, y: 600, r: 14 },
+    pickup: { x: 540, y: 520, r: 15 },
+    fact: 'Kepler-16b circles two stars at once, so it gets two sunsets, like Tatooine in Star Wars. Found in 2011, it was the first planet seen crossing in front of two suns.' },
+  { id: '4-5', name: 'One Last Burn', par: 3, aim: 0.35,
+    start: { x: 300, y: 940 },
+    bodies: [{ id: 'blackhole', name: 'Cygnus X-1', hole: true, x: 300, y: 560, r: 18, mu: 5.5e6 }],
+    target: { id: 'star_blue', name: 'the blue supergiant', sun: true, x: 480, y: 140, r: 20, mu: 3e5, zone: 26 },
+    fuel: { x: 160, y: 430, r: 14 },
+    pickup: { x: 100, y: 500, r: 15 },
+    fact: 'Cygnus X-1 was the first object most astronomers agreed was a black hole. Stephen Hawking bet in 1974 that it wasn’t, and happily paid up in 1990.' },
+  { id: '4-6', name: 'Two Black Holes', par: 3, aim: 0.35,
+    start: { x: 300, y: 940 },
+    bodies: [{ id: 'blackhole', name: 'a black hole', hole: true, x: 0, y: 0, r: 15, mu: 2.6e6, move: O(300, 480, 95, 5, 0) },
+      { id: 'blackhole', name: 'a black hole', hole: true, x: 0, y: 0, r: 15, mu: 2.6e6, move: O(300, 480, 95, 5, 0.5) }],
+    target: { id: 'star_red', name: 'the red dwarf', sun: true, x: 300, y: 110, r: 26, mu: 1.5e5, zone: 34 },
+    fuel: { x: 500, y: 640, r: 14 },
+    pickup: { x: 90, y: 300, r: 15 },
+    fact: 'In 2015 the LIGO detectors felt space itself stretch and squeeze by far less than the width of a proton. The ripple came from two black holes merging about 1.3 billion light-years away.' },
+  { id: '4-7', name: 'The Galaxy’s Heart', par: 4, aim: 0.3,
+    start: { x: 300, y: 950 },
+    bodies: [{ id: 'blackhole', name: 'Sagittarius A*', hole: true, x: 300, y: 480, r: 22, mu: 6.5e6 },
+      { id: 'star_yellow', name: 'a star', sun: true, x: 0, y: 0, r: 28, mu: 4e5, move: O(300, 480, 200, -6, 0.2) }],
+    target: { id: 'star_blue', name: 'the star S2', sun: true, x: 100, y: 130, r: 17, mu: 1.2e5, zone: 24, move: { x2: 500, y2: 130, period: 6, phase: 0 } },
+    fuel: { x: 520, y: 700, r: 14 },
+    pickup: { x: 420, y: 400, r: 15 },
+    fact: 'At the center of our galaxy sits Sagittarius A*, a black hole about 4 million times heavier than the Sun. The star S2 swings past it at about 2.5 percent of the speed of light.' },
+];
+/*LEVELS END*/
+
+// ---------- setup ----------
+const cv = document.getElementById('c'), ctx = cv.getContext('2d');
+const $ = id => document.getElementById(id);
+const store = {
+  get(k, d) { try { const v = localStorage.getItem('gravsling.' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem('gravsling.' + k, JSON.stringify(v)); } catch (e) {} },
+};
+const DEFAULT_TUNE = { gravity: 1, power: 1, aim: 1.0, speed: 1.3 };
+const tune = Object.assign({}, DEFAULT_TUNE, store.get('tune', {}));
+let soundOn = store.get('sound', true);
+const progress = store.get('stars', {});
+let levelIndex = Math.max(0, LEVELS.findIndex(l => l.id === store.get('last', '1-1')));
+let LV = LEVELS[levelIndex];
+
+// sprite pad: how much bigger than the body each image is drawn (glow or atmosphere around the disc)
+const PAD = { earth: 1.08, sun: 1.3, rock1: 1.25, rock2: 1.25, rock3: 1.25, rock4: 1.25, vesta: 1.25, saturn: 2.35, titan: 1.06, blackhole: 2.6, star_orange: 1.3, star_red: 1.3, star_yellow: 1.3, star_blue: 1.3 };
+const IMGS = {};
+for (const n of ['earth', 'moon', 'venus', 'mercury', 'mars', 'sun', 'jupiter', 'ceres', 'rock1', 'rock2', 'rock3', 'rock4', 'vesta', 'saturn', 'uranus', 'neptune', 'io', 'europa', 'ganymede', 'callisto', 'titan', 'mimas', 'enceladus', 'miranda', 'ariel', 'titania', 'triton', 'pluto', 'charon', 'kepler16b', 'blackhole', 'star_orange', 'star_red', 'star_yellow', 'star_blue']) { const im = new Image(); im.src = 'assets/' + n + '.webp'; IMGS[n] = im; }
+
+let W = 0, H = 0, DPR = 1, scale = 1, ox = 0, oy = 0;
+function resize() {
+  DPR = Math.min(window.devicePixelRatio || 1, 2);
+  W = innerWidth; H = innerHeight;
+  cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
+  const padTop = 70, padBot = document.body.classList.contains('editing') ? 214 : 90;
+  scale = Math.min(W / WORLD.w, (H - padTop - padBot) / WORLD.h) * 0.98;
+  ox = (W - WORLD.w * scale) / 2; oy = padTop + (H - padTop - padBot - WORLD.h * scale) / 2;
+  buildBackdrop();
+}
+const sx = x => ox + x * scale, sy = y => oy + y * scale;
+
+// ---------- backdrop: nebula haze + three layers of stars ----------
+let backdrop = null, stars = [];
+function rand(seed) { return () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; }; }
+function buildBackdrop() {
+  backdrop = document.createElement('canvas');
+  backdrop.width = cv.width; backdrop.height = cv.height;
+  const b = backdrop.getContext('2d'), r = rand(7);
+  const g = b.createLinearGradient(0, 0, 0, backdrop.height);
+  g.addColorStop(0, '#060a1a'); g.addColorStop(0.55, '#04060d'); g.addColorStop(1, '#070512');
+  b.fillStyle = g; b.fillRect(0, 0, backdrop.width, backdrop.height);
+  const blobs = [[0.15, 0.2, 0.7, 'rgba(70,60,160,0.16)'], [0.9, 0.55, 0.6, 'rgba(30,110,170,0.12)'], [0.35, 0.95, 0.5, 'rgba(150,60,120,0.10)']];
+  for (const [x, y, rr, c] of blobs) {
+    const R = rr * Math.max(backdrop.width, backdrop.height);
+    const rg = b.createRadialGradient(x * backdrop.width, y * backdrop.height, 0, x * backdrop.width, y * backdrop.height, R);
+    rg.addColorStop(0, c); rg.addColorStop(1, 'rgba(0,0,0,0)'); b.fillStyle = rg; b.fillRect(0, 0, backdrop.width, backdrop.height);
+  }
+  for (let i = 0; i < 900; i++) {
+    const x = r() * backdrop.width, y = r() * backdrop.height, s = r() ** 3 * 1.4 * DPR + 0.3 * DPR;
+    b.fillStyle = `rgba(${200 + r() * 55 | 0},${210 + r() * 45 | 0},255,${0.25 + r() * 0.5})`;
+    b.fillRect(x, y, s, s);
+  }
+  stars = [];
+  for (let i = 0; i < 70; i++) stars.push({ x: r() * W, y: r() * H, s: 0.8 + r() * 1.6, p: r() * 6.28, f: 0.6 + r() * 1.8 });
+}
+
+function makeGlow(stops) {
+  const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d');
+  const rg = g.createRadialGradient(32, 32, 0, 32, 32, 32); for (const [o, col] of stops) rg.addColorStop(o, col);
+  g.fillStyle = rg; g.fillRect(0, 0, 64, 64); return c;
+}
+const glow = makeGlow([[0, 'rgba(255,255,255,1)'], [0.2, 'rgba(255,220,160,0.8)'], [0.5, 'rgba(255,160,60,0.25)'], [1, 'rgba(255,140,40,0)']]);
+const blueGlow = makeGlow([[0, 'rgba(220,245,255,1)'], [0.25, 'rgba(111,211,255,0.6)'], [1, 'rgba(111,211,255,0)']]);
+const sunGlow = makeGlow([[0, 'rgba(255,200,120,0.9)'], [0.35, 'rgba(255,150,60,0.35)'], [1, 'rgba(255,110,30,0)']]);
+const STAR_GLOW = {
+  star_red: makeGlow([[0, 'rgba(255,150,110,0.9)'], [0.35, 'rgba(255,80,40,0.35)'], [1, 'rgba(255,60,20,0)']]),
+  star_blue: makeGlow([[0, 'rgba(200,225,255,0.9)'], [0.35, 'rgba(110,160,255,0.35)'], [1, 'rgba(80,130,255,0)']]),
+  star_yellow: makeGlow([[0, 'rgba(255,235,170,0.9)'], [0.35, 'rgba(255,200,100,0.3)'], [1, 'rgba(255,180,60,0)']]),
+};
+const holeGlow = makeGlow([[0, 'rgba(255,170,90,0.0)'], [0.3, 'rgba(255,140,60,0.22)'], [0.6, 'rgba(170,90,255,0.10)'], [1, 'rgba(120,60,255,0)']]);
+const fuelGlow = makeGlow([[0, 'rgba(220,255,240,1)'], [0.25, 'rgba(90,255,190,0.6)'], [1, 'rgba(60,240,170,0)']]);
+
+// ---------- sound ----------
+// Every sound is made once when the page loads (rendered offline into a buffer), then played on demand.
+// Phones only let a page make sound after a tap, so any tap or touch unlocks audio. If the live audio
+// engine stays locked, the same sounds play through plain audio elements instead.
+const AC = window.AudioContext || window.webkitAudioContext;
+const OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+const SND = {};
+const MUSIC_VOL = 0.32;
+let musicOn = store.get('music', true), fxOn = store.get('fx', true);
+let ac = null, master = null, musicSrc = null, musicGain = null, musicEl = null;
+
+function envAt(g, t, a, peak, dec) { g.gain.value = 0.0001; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(peak, t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + a + dec); }
+function noiseSrc(c, dur, seed) {
+  const n = Math.ceil(c.sampleRate * dur), buf = c.createBuffer(1, n, c.sampleRate), d = buf.getChannelData(0); let s = seed || 99;
+  for (let i = 0; i < n; i++) { s = (s * 16807) % 2147483647; d[i] = s / 1073741823.5 - 1; }
+  const src = c.createBufferSource(); src.buffer = buf; return src;
+}
+function tone(c, out, type, f0, f1, t, a, peak, dec) {
+  const o = c.createOscillator(), g = c.createGain(); o.type = type; o.frequency.setValueAtTime(f0, t);
+  if (f1 && f1 !== f0) o.frequency.exponentialRampToValueAtTime(f1, t + a + dec);
+  envAt(g, t, a, peak, dec); o.connect(g).connect(out); o.start(t); o.stop(t + a + dec + 0.05);
+}
+const hz = m => 440 * Math.pow(2, (m - 69) / 12);
+function whoosh(c, out, p) {
+  const n = noiseSrc(c, 0.8, 7), f = c.createBiquadFilter(), g = c.createGain();
+  f.type = 'bandpass'; f.Q.value = 1.2; f.frequency.setValueAtTime(500 + 2200 * p, 0); f.frequency.exponentialRampToValueAtTime(170, 0.65);
+  envAt(g, 0, 0.012, 0.5 + 0.3 * p, 0.6); n.connect(f).connect(g).connect(out); n.start(0);
+  tone(c, out, 'sine', 120 + 60 * p, 42, 0, 0.005, 0.3 + 0.35 * p, 0.28);
+}
+const RECIPES = {
+  launch1: [0.9, 44100, (c, o) => whoosh(c, o, 0.3)],
+  launch2: [0.9, 44100, (c, o) => whoosh(c, o, 0.65)],
+  launch3: [0.9, 44100, (c, o) => whoosh(c, o, 1)],
+  grab: [0.12, 44100, (c, o) => tone(c, o, 'sine', 330, 260, 0, 0.004, 0.18, 0.08)],
+  tap: [0.1, 44100, (c, o) => tone(c, o, 'sine', 990, 880, 0, 0.003, 0.14, 0.06)],
+  shard: [1.0, 44100, (c, o) => {
+    [88, 93, 97, 100].forEach((m, i) => { tone(c, o, 'sine', hz(m), 0, i * 0.055, 0.004, 0.2, 0.55); tone(c, o, 'triangle', hz(m + 12), 0, i * 0.055, 0.004, 0.045, 0.3); });
+    const n = noiseSrc(c, 0.5, 3), f = c.createBiquadFilter(), g = c.createGain(); f.type = 'highpass'; f.frequency.value = 6500; envAt(g, 0.02, 0.02, 0.12, 0.35); n.connect(f).connect(g).connect(o); n.start(0);
+  }],
+  crash: [1.0, 44100, (c, o) => {
+    const n = noiseSrc(c, 0.9, 11), f = c.createBiquadFilter(), g = c.createGain(); f.type = 'lowpass';
+    f.frequency.setValueAtTime(1400, 0); f.frequency.exponentialRampToValueAtTime(70, 0.75); envAt(g, 0, 0.004, 0.75, 0.75); n.connect(f).connect(g).connect(o); n.start(0);
+    tone(c, o, 'sine', 130, 32, 0, 0.004, 0.75, 0.55);
+  }],
+  lost: [1.1, 44100, (c, o) => { tone(c, o, 'triangle', 640, 105, 0, 0.03, 0.28, 0.95); tone(c, o, 'sine', 960, 160, 0.05, 0.03, 0.1, 0.9); }],
+  win: [2.4, 44100, (c, o) => {
+    [72, 76, 79, 84, 88].forEach((m, i) => { tone(c, o, 'triangle', hz(m), 0, i * 0.1, 0.008, 0.24, 0.9); tone(c, o, 'sine', hz(m - 12), 0, i * 0.1, 0.008, 0.12, 0.9); });
+    [60, 67, 72, 76].forEach(m => tone(c, o, 'sine', hz(m), 0, 0.5, 0.25, 0.07, 1.5));
+  }],
+  // space music, 120 BPM: warm pad, a rippling arpeggio with echo, soft bass, a light beat and a bell melody.
+  // Four chords of four bars make a 32 second loop; it is rendered a little long and the tail fades into the head.
+  music: [36, 32000, (c, o) => {
+    const B = 0.5, BAR = 2, LOOP = 32, END = 36;
+    const bus = c.createGain(); bus.gain.value = 1.6; bus.connect(o);
+    const echo = c.createDelay(1), fb = c.createGain(), wet = c.createGain(), damp = c.createBiquadFilter();
+    echo.delayTime.value = 0.375; fb.gain.value = 0.4; wet.gain.value = 0.55; damp.type = 'lowpass'; damp.frequency.value = 2600;
+    echo.connect(damp).connect(fb).connect(echo); damp.connect(wet).connect(bus);
+    const chords = [[38, 50, 57, 62, 64, 65, 69], [34, 46, 53, 58, 62, 65, 69], [31, 43, 50, 55, 58, 62, 67], [33, 45, 52, 57, 61, 64, 69]];
+    const at = t => chords[Math.floor((t % LOOP) / 8)];
+    // pad
+    const padF = c.createBiquadFilter(); padF.type = 'lowpass'; padF.frequency.value = 2200; padF.connect(bus);
+    for (let i = 0; i * 8 < END; i++) {
+      const ch = chords[i % 4], t = i * 8;
+      [ch[1], ch[2], ch[3], ch[4]].forEach(m => {
+        const g = c.createGain(); g.gain.value = 0.0001; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.03, t + 1.5);
+        g.gain.setValueAtTime(0.03, t + 7.6); g.gain.exponentialRampToValueAtTime(0.0001, t + 9); g.connect(padF);
+        for (const [type, det] of [['sawtooth', -7], ['sawtooth', 7], ['triangle', 0]]) {
+          const osc = c.createOscillator(), vg = c.createGain(); osc.type = type; osc.frequency.value = hz(m); osc.detune.value = det; vg.gain.value = type === 'triangle' ? 0.9 : 0.22;
+          osc.connect(vg).connect(g); osc.start(t); osc.stop(t + 9.1);
+        }
+      });
+    }
+    // arpeggio: eighth notes walking up and down the chord, its filter slowly opening and closing
+    const arpF = c.createBiquadFilter(); arpF.type = 'lowpass'; arpF.Q.value = 4; arpF.connect(bus); arpF.connect(echo);
+    for (let t = 0; t < END; t += 8) { arpF.frequency.setValueAtTime(900, t); arpF.frequency.linearRampToValueAtTime(3200, t + 4); arpF.frequency.linearRampToValueAtTime(900, t + 8); }
+    const shape = [0, 2, 4, 6, 5, 3, 4, 2];
+    for (let k = 0; k * B / 2 < END; k++) {
+      const t = k * B / 2, ch = at(t), m = ch[1 + shape[k % 8] % 6] + 12, g = c.createGain(), osc = c.createOscillator();
+      osc.type = 'sawtooth'; osc.frequency.value = hz(m); envAt(g, t, 0.004, k % 2 ? 0.035 : 0.05, 0.22); osc.connect(g).connect(arpF); osc.start(t); osc.stop(t + 0.3);
+    }
+    // bass on beat one and the and of three
+    for (let bar = 0; bar * BAR < END; bar++) for (const off of [0, 1.5 * B, 2.5 * B]) {
+      const t = bar * BAR + off, m = at(t)[0], g = c.createGain(), osc = c.createOscillator(), osc2 = c.createOscillator();
+      osc.type = 'sine'; osc2.type = 'triangle'; osc.frequency.value = osc2.frequency.value = hz(m);
+      envAt(g, t, 0.01, off ? 0.07 : 0.11, 0.42); osc.connect(g); const g2 = c.createGain(); g2.gain.value = 0.3; osc2.connect(g2).connect(g); g.connect(bus);
+      osc.start(t); osc2.start(t); osc.stop(t + 0.5); osc2.stop(t + 0.5);
+    }
+    // light beat: soft kick on one and three, a shaker on the off-beats
+    const hat = c.createBiquadFilter(); hat.type = 'highpass'; hat.frequency.value = 7000; hat.connect(bus);
+    for (let b = 0; b * B < END; b++) {
+      const t = b * B;
+      if (b % 2 === 0) tone(c, bus, 'sine', 110, 42, t, 0.003, 0.16, 0.22);
+      const n = noiseSrc(c, 0.06, 300 + (b % 64)), g = c.createGain(); envAt(g, t + B / 2, 0.002, b % 4 === 3 ? 0.05 : 0.03, 0.05); n.connect(g).connect(hat); n.start(t + B / 2);
+    }
+    // bell melody, same notes every pass so the loop repeats cleanly
+    const mel = [[0, 81], [1.5, 79], [3, 76], [6, 74], [8, 77], [9.5, 76], [11, 72], [14, 74], [16, 79], [17.5, 77], [19, 74], [22, 70], [24, 76], [25.5, 73], [27, 76], [28.5, 81]];
+    for (let p = 0; p * LOOP < END; p++) for (const [beat, m] of mel) {
+      const t = p * LOOP + beat; if (t >= END) continue;
+      const g = c.createGain(), osc = c.createOscillator(), osc2 = c.createOscillator(); osc.type = 'sine'; osc2.type = 'sine';
+      osc.frequency.value = hz(m); osc2.frequency.value = hz(m) * 2.76;
+      envAt(g, t, 0.006, 0.06, 1.6); osc.connect(g); const g2 = c.createGain(); g2.gain.value = 0.15; osc2.connect(g2).connect(g); g.connect(bus); g.connect(echo);
+      osc.start(t); osc2.start(t); osc.stop(t + 1.8); osc2.stop(t + 1.8);
+    }
+  }, (c, buf) => { // fade the tail into the head so the loop has no seam (linear: both halves play the same notes)
+    const sr = buf.sampleRate, L = 32 * sr, X = 4 * sr, src = buf.getChannelData(0), out = c.createBuffer(1, L, sr), d = out.getChannelData(0);
+    for (let i = 0; i < L; i++) { if (i < X) { const a = i / X; d[i] = src[i] * a + src[L + i] * (1 - a); } else d[i] = src[i]; }
+    return out;
+  }],
+};
+function wavBlob(buf) {
+  const d = buf.getChannelData(0), n = d.length, sr = buf.sampleRate, ab = new ArrayBuffer(44 + n * 2), v = new DataView(ab);
+  const w = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
+  w(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); w(8, 'WAVE'); w(12, 'fmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, sr, true); v.setUint32(28, sr * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, 'data'); v.setUint32(40, n * 2, true);
+  for (let i = 0; i < n; i++) { const s = Math.max(-1, Math.min(1, d[i])); v.setInt16(44 + i * 2, s * 32767, true); }
+  return new Blob([ab], { type: 'audio/wav' });
+}
+function renderSounds() {
+  if (!OAC) return;
+  for (const [name, [dur, rate, make, post]] of Object.entries(RECIPES)) {
+    try {
+      const c = new OAC(1, Math.ceil(dur * rate), rate); make(c, c.destination);
+      const p = c.startRendering();
+      if (p && p.then) p.then(buf => {
+        if (post) buf = post(c, buf);
+        SND[name] = { buf, url: null }; try { SND[name].url = URL.createObjectURL(wavBlob(buf)); } catch (e) {}
+        if (name === 'music') startMusic();
+      }).catch(() => {});
+    } catch (e) {}
+  }
+}
+function live() { return ac && ac.state === 'running'; }
+function play(name, vol) {
+  if (!soundOn || !fxOn) return; const s = SND[name]; if (!s) return; vol = vol == null ? 1 : vol;
+  if (live()) { try { const src = ac.createBufferSource(), g = ac.createGain(); src.buffer = s.buf; g.gain.value = vol; src.connect(g).connect(master); src.start(); } catch (e) {} return; }
+  if (s.url) { try { const a = new Audio(s.url); a.volume = Math.min(1, vol); const pr = a.play(); if (pr && pr.catch) pr.catch(() => {}); } catch (e) {} }
+}
+function startMusic() {
+  if (!soundOn || !musicOn || !SND.music || document.hidden) return;
+  if (live()) {
+    if (musicSrc) return;
+    if (musicEl) { musicEl.pause(); musicEl = null; }
+    try {
+      musicGain = ac.createGain(); musicGain.gain.setValueAtTime(0.0001, ac.currentTime); musicGain.gain.exponentialRampToValueAtTime(MUSIC_VOL, ac.currentTime + 4);
+      musicSrc = ac.createBufferSource(); musicSrc.buffer = SND.music.buf; musicSrc.loop = true; musicSrc.connect(musicGain).connect(master); musicSrc.start();
+    } catch (e) { musicSrc = null; }
+  } else if (!musicEl && SND.music.url) {
+    try { const el = new Audio(SND.music.url); el.loop = true; el.volume = MUSIC_VOL; musicEl = el; const pr = el.play(); if (pr && pr.catch) pr.catch(() => { if (musicEl === el) musicEl = null; }); } catch (e) { musicEl = null; }
+  }
+}
+function stopMusic() {
+  if (musicSrc) { try { musicSrc.stop(); } catch (e) {} musicSrc = null; }
+  if (musicEl) { try { musicEl.pause(); } catch (e) {} musicEl = null; }
+}
+function unlock() {
+  if (AC) {
+    try {
+      if (!ac) {
+        ac = new AC(); master = ac.createGain(); master.gain.value = 0.9;
+        const comp = ac.createDynamicsCompressor(); master.connect(comp).connect(ac.destination);
+        ac.onstatechange = () => { if (live()) startMusic(); };
+      }
+      if (ac.state !== 'running') { const pr = ac.resume(); if (pr && pr.catch) pr.catch(() => {}); }
+      const b = ac.createBuffer(1, 1, 22050), s = ac.createBufferSource(); s.buffer = b; s.connect(ac.destination); s.start(0);
+    } catch (e) {}
+  }
+  startMusic();
+}
+for (const ev of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown']) addEventListener(ev, unlock, { capture: true, passive: true });
+addEventListener('click', e => { const b = e.target && e.target.closest && e.target.closest('button'); if (b && b.id !== 'snd') play('tap', 0.7); }, true);
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { stopMusic(); if (ac && ac.state === 'running') ac.suspend().catch(() => {}); }
+  else if (ac) { const pr = ac.resume(); if (pr && pr.then) pr.then(startMusic, () => {}); }
+});
+const sfx = {
+  launch(p) { play(p < 0.45 ? 'launch1' : p < 0.8 ? 'launch2' : 'launch3'); },
+  ping() { play('shard'); },
+  crash() { play('crash'); },
+  lost() { play('lost', 0.9); },
+  win() { play('win'); },
+  grab() { play('grab', 0.8); },
+};
+renderSounds();
+
+function buzz(p) { try { navigator.vibrate && navigator.vibrate(p); } catch (e) {} }
+
+// ---------- game state ----------
+const S = {
+  mode: 'ready', launches: 0, shard: false, fuel: 0,
+  probe: null, trail: [], ghost: [], aimFrom: null, aimTo: null,
+  particles: [], rings: [], shake: 0, resultT: 0, time: 0, acc: 0,
+  // custom: a player-made level being played ({ spec, sol, code, test }); shot: the gravity and throw this flight uses;
+  // lastShot: the flight's launch and fuel tap, kept so a win can be shared; replay: a saved winning shot being shown
+  custom: null, shot: null, lastShot: null, steps: 0, replay: null,
+};
+function resetProbe() { S.probe = { x: LV.start.x, y: LV.start.y, vx: 0, vy: 0, t: 0 }; S.trail = []; S.mode = 'ready'; S.fuel = 0; }
+function restart() { S.launches = 0; S.shard = false; S.ghost = []; S.particles = []; S.rings = []; resetProbe(); updateHud(); hideSheets(); showHint(!!LV.tutorial); }
+function loadLevel(i, announce) {
+  S.custom = null; S.replay = null; customHud();
+  levelIndex = Math.max(0, Math.min(LEVELS.length - 1, i)); LV = LEVELS[levelIndex]; store.set('last', LV.id);
+  $('lvname').textContent = LV.id + ' · ' + LV.name;
+  restart();
+  const w = WORLDS.find(w => w.n === worldOf(LV));
+  if (announce && !LV.tutorial) toast(LV.name, 'var(--ink)', LV.id.endsWith('-1') && w ? 'World ' + w.n + ' · ' + w.name : LV.id);
+  // a level that brings in something new says so once, after its name
+  clearTimeout(S.noteT);
+  if (LV.note) S.noteT = setTimeout(() => { if (S.mode === 'ready' || S.mode === 'aiming') toast(LV.note, 'var(--orbit)'); }, announce ? 1900 : 400);
+}
+function updateHud() {
+  $('launches').innerHTML = S.launches + '<i> / par ' + LV.par + '</i>';
+  $('shard').textContent = S.shard ? 'Got it' : '–';
+  $('shard').style.color = S.shard ? 'var(--thrust)' : '';
+}
+function showHint(on) { $('hint').style.opacity = on ? 1 : 0; }
+function toast(msg, color, eyebrow) {
+  const t = $('toast'); t.innerHTML = ''; if (eyebrow) { const s = document.createElement('small'); s.textContent = eyebrow; t.appendChild(s); }
+  t.appendChild(document.createTextNode(msg)); t.style.color = color || 'var(--ink)'; t.style.opacity = 1;
+  clearTimeout(t._h); t._h = setTimeout(() => t.style.opacity = 0, eyebrow ? 1600 : 1100);
+}
+const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
+
+// ---------- aiming ----------
+function maxDragPx() { return Math.max(110, Math.min(190, Math.min(W, H) * 0.38)); }
+function aimVector() {
+  if (!S.aimFrom || !S.aimTo) return null;
+  const dx = S.aimTo.x - S.aimFrom.x, dy = S.aimTo.y - S.aimFrom.y, len = Math.hypot(dx, dy);
+  if (len < 10) return null;
+  const power = Math.min(1, len / maxDragPx());
+  return { angle: Math.atan2(-dy, -dx), power };
+}
+let activePointer = null;
+cv.addEventListener('pointerdown', e => {
+  if (S.mode === 'edit') { edDown(e); return; }
+  if (S.replay) return;
+  if (S.mode === 'flying' && S.fuel === 1) { useFuel(e.clientX, e.clientY); return; }
+  if (S.mode !== 'ready' || activePointer !== null) return;
+  activePointer = e.pointerId; cv.setPointerCapture(e.pointerId);
+  S.aimFrom = { x: e.clientX, y: e.clientY }; S.aimTo = { x: e.clientX, y: e.clientY }; S.mode = 'aiming'; showHint(false); sfx.grab();
+});
+cv.addEventListener('pointermove', e => { if (S.mode === 'edit') { edMove(e); return; } if (e.pointerId !== activePointer || S.mode !== 'aiming') return; S.aimTo = { x: e.clientX, y: e.clientY }; });
+function endAim(e, cancel) {
+  if (e.pointerId !== activePointer) return; activePointer = null;
+  if (S.mode !== 'aiming') return;
+  const a = cancel ? null : aimVector();
+  S.aimFrom = S.aimTo = null;
+  if (!a) { S.mode = 'ready'; return; }
+  launch(a);
+}
+cv.addEventListener('pointerup', e => { if (S.mode === 'edit') edUp(e); else endAim(e, false); });
+cv.addEventListener('pointercancel', e => { if (S.mode === 'edit') edUp(e); else endAim(e, true); });
+
+function launch(a) {
+  // the flight keeps the gravity and throw it started with; a replay uses the maker's
+  const tn = S.replay ? { gravity: S.replay.g, power: S.replay.w } : { gravity: tune.gravity, power: tune.power };
+  S.shot = tn; S.steps = 0; S.fuel = 0;
+  S.lastShot = { a: a.angle, p: a.power, g: tn.gravity, w: tn.power, n: 0 };
+  const v = launchVel(a.angle, a.power, tn);
+  S.probe = { x: LV.start.x, y: LV.start.y, vx: v.vx, vy: v.vy, t: 0 };
+  S.trail = [{ x: S.probe.x, y: S.probe.y }]; S.mode = 'flying';
+  if (!S.replay) S.launches++; updateHud(); sfx.launch(a.power); buzz(12);
+  for (let i = 0; i < 18; i++) { const ang = a.angle + Math.PI + (Math.random() - 0.5) * 1.2, sp = 40 + Math.random() * 120 * a.power;
+    S.particles.push({ x: S.probe.x, y: S.probe.y, vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp, life: 0.5 + Math.random() * 0.3, max: 0.8, c: 'thrust' }); }
+}
+
+function useFuel(cx, cy) {
+  // push toward the spot you tapped, and remember when, so a winning shot can be replayed exactly
+  const tx = (cx - ox) / scale, ty = (cy - oy) / scale;
+  if (S.lastShot) S.lastShot.n = [S.steps, tx, ty];
+  fuelAt(tx, ty);
+}
+function fuelAt(tx, ty) {
+  const p = S.probe;
+  nudge(p, tx, ty); S.fuel = 2; sfx.launch(0.3); buzz(15);
+  const a = Math.atan2(ty - p.y, tx - p.x);
+  for (let i = 0; i < 16; i++) { const ang = a + Math.PI + (Math.random() - 0.5) * 0.9, sp = 50 + Math.random() * 90;
+    S.particles.push({ x: p.x, y: p.y, vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp, life: 0.4 + Math.random() * 0.3, max: 0.7, c: 'fuel' }); }
+}
+function burst(x, y, n, color, speed) {
+  for (let i = 0; i < n; i++) { const ang = Math.random() * 6.283, sp = speed * (0.3 + Math.random());
+    S.particles.push({ x, y, vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp, life: 0.6 + Math.random() * 0.6, max: 1.2, c: color }); }
+}
+
+function endFlight(ev) {
+  S.ghost = S.trail.slice();
+  if (S.replay) {
+    // the maker's shot has been shown: back to your own turn
+    S.replay = null; S.mode = 'result'; S.resultT = 0; solHud();
+    if (ev === 'win') { const tq = bodyNow(LV.target); S.rings.push({ x: tq.x, y: tq.y, t: 0 }); burst(S.probe.x, S.probe.y, 30, 'orbit', 140); sfx.win(); toast('That’s the winning shot', 'var(--win)', 'Your turn'); }
+    else toast('The replay missed. Try it yourself', 'var(--dim)');
+    return;
+  }
+  if (ev === 'win' && S.custom) {
+    S.mode = 'won'; const tq = bodyNow(LV.target); S.rings.push({ x: tq.x, y: tq.y, t: 0 }, { x: tq.x, y: tq.y, t: -0.18 });
+    burst(S.probe.x, S.probe.y, 40, 'orbit', 160); sfx.win(); buzz([20, 40, 70]);
+    if (S.custom.test) { ED.beaten = { key: edKey(S.custom.spec), sol: Object.assign({}, S.lastShot) }; setTimeout(showShare, 900); }
+    else setTimeout(showWin, 900);
+    return;
+  }
+  if (ev === 'win') {
+    S.mode = 'won'; const tq = bodyNow(LV.target); S.rings.push({ x: tq.x, y: tq.y, t: 0 }, { x: tq.x, y: tq.y, t: -0.18 });
+    burst(S.probe.x, S.probe.y, 40, 'orbit', 160); sfx.win(); buzz([20, 40, 70]);
+    setTimeout(showWin, 900);
+    return;
+  }
+  S.mode = 'result'; S.resultT = 0;
+  if (S.custom && !S.custom.test && S.custom.sol && S.launches === 3 && !S.solHinted) { S.solHinted = true; setTimeout(() => toast('Tap the bulb to watch the maker’s shot', 'var(--thrust)', 'Stuck?'), 1300); }
+  if (ev.startsWith('hole')) { burst(S.probe.x, S.probe.y, 30, 'orbit', 60); sfx.lost(); buzz([60, 40, 90]); toast('Swallowed by ' + ev.slice(5), 'var(--thrust)'); }
+  else if (ev.startsWith('crash')) { burst(S.probe.x, S.probe.y, 46, 'thrust', 190); S.shake = 1; sfx.crash(); buzz([35, 30, 35]); toast('Crashed into ' + ev.slice(6), 'var(--thrust)'); }
+  else { sfx.lost(); buzz(25); toast('Lost in space', 'var(--dim)'); }
+}
+
+// ---------- win sheet ----------
+const STAR = '<svg viewBox="0 0 24 24"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6L2.5 9.4l6.6-.8z"/></svg>';
+function showWin() {
+  const par = S.launches <= LV.par, n = 1 + (par ? 1 : 0) + (S.shard ? 1 : 0);
+  if (!S.custom && n > (progress[LV.id] || 0)) { progress[LV.id] = n; store.set('stars', progress); }
+  $('winTitle').textContent = 'You reached ' + LV.target.name;
+  $('winStars').innerHTML = [0, 1, 2].map(i => `<span class="${i < n ? 'on' : 'off'}">${STAR}</span>`).join('');
+  $('winGoals').innerHTML =
+    `<li class="ok">Reached ${LV.target.name}</li>` +
+    `<li class="${par ? 'ok' : ''}">Par: ${LV.par} launches or fewer (you took ${S.launches})</li>` +
+    `<li class="${S.shard ? 'ok' : ''}">Grabbed the star shard</li>`;
+  $('winFact').textContent = LV.fact; $('winFactBox').hidden = !LV.fact;
+  const ni = levelIndex + 1, ok = ni < LEVELS.length && unlocked(ni);
+  $('next').textContent = S.custom ? 'Play another code' : !ok ? 'See your stars' : worldOf(LEVELS[ni]) !== worldOf(LV) ? 'On to World ' + worldOf(LEVELS[ni]) : 'Next level';
+  $('winSheet').hidden = false; $('next').focus({ preventScroll: true });
+}
+function hideSheets() { for (const id of ['winSheet', 'tuneSheet', 'aboutSheet', 'levelSheet', 'addSheet', 'shareSheet', 'codeSheet']) $(id).hidden = true; }
+
+// ---------- level select ----------
+// a world opens once you hold enough stars from the worlds before it; inside a world, beat a level to open the next
+const WORLDS = [{ n: 1, name: 'Inner planets', need: 0 }, { n: 2, name: 'Asteroid belt', need: 12 }, { n: 3, name: 'Gas giants', need: 24 }, { n: 4, name: 'Deep space', need: 36 }];
+const worldOf = l => +l.id.split('-')[0];
+const starsBefore = n => LEVELS.filter(l => worldOf(l) < n).reduce((s, l) => s + (progress[l.id] || 0), 0);
+function worldOpen(n) { const w = WORLDS.find(w => w.n === n); return !w || starsBefore(n) >= w.need; }
+function unlocked(i) {
+  const l = LEVELS[i]; if (!worldOpen(worldOf(l))) return false;
+  return i === 0 || worldOf(LEVELS[i - 1]) !== worldOf(l) || (progress[LEVELS[i - 1].id] || 0) > 0;
+}
+function showLevels() {
+  hideSheets();
+  let total = 0;
+  $('levelGrid').innerHTML = LEVELS.map((l, i) => {
+    const got = progress[l.id] || 0; total += got; const open = unlocked(i);
+    let head = '';
+    if (i === 0 || worldOf(LEVELS[i - 1]) !== worldOf(l)) {
+      const w = WORLDS.find(w => w.n === worldOf(l)) || { n: worldOf(l), name: '', need: 0 }, have = starsBefore(w.n);
+      head = `<div class="world"><div><small>World ${w.n}</small><b>${w.name}</b></div>` +
+        (have < w.need ? `<span class="lock">Collect ${w.need} stars to open<br>(you have ${have})</span>` : '') + '</div>';
+    }
+    const mini = [0, 1, 2].map(k => `<span class="${k < got ? 'on' : 'off'}">${STAR}</span>`).join('');
+    return head + `<button class="tile${i === levelIndex ? ' current' : ''}" data-i="${i}" ${open ? '' : 'disabled'}>` +
+      `<img src="assets/${l.target.id}.webp" alt=""><span class="t"><small>${l.id}${open ? '' : ' · locked'}</small><b>${l.name}</b><span class="mini">${mini}</span></span></button>`;
+  }).join('');
+  $('totalStars').textContent = total + ' / ' + LEVELS.length * 3 + ' stars';
+  $('levelSheet').hidden = false;
+  const cur = $('levelGrid').querySelector('.tile.current'); if (cur) cur.scrollIntoView({ block: 'nearest' });
+}
+$('levelGrid').addEventListener('click', e => { const b = e.target.closest('.tile'); if (!b || b.disabled) return; loadLevel(+b.dataset.i, true); });
+
+// ---------- buttons and tune sheet ----------
+const tuneFields = [['tGravity', 'oGravity', 'gravity', v => v.toFixed(2) + '×'], ['tPower', 'oPower', 'power', v => v.toFixed(2) + '×'], ['tAim', 'oAim', 'aim', v => v === 0 ? 'Off' : v.toFixed(1) + ' s'], ['tSpeed', 'oSpeed', 'speed', v => v.toFixed(2) + '×']];
+function syncTune() { for (const [i, o, k, f] of tuneFields) { $(i).value = tune[k]; $(o).textContent = f(+tune[k]); } }
+for (const [i, o, k, f] of tuneFields) $(i).addEventListener('input', () => { tune[k] = +$(i).value; $(o).textContent = f(tune[k]); store.set('tune', tune); });
+$('tuneBtn').onclick = () => { hideSheets(); syncTune(); $('tuneSheet').hidden = false; };
+$('tuneReset').onclick = () => { Object.assign(tune, DEFAULT_TUNE); store.set('tune', tune); syncTune(); };
+$('tuneDone').onclick = () => hideSheets();
+$('aboutBtn').onclick = () => { hideSheets(); $('aboutSheet').hidden = false; };
+$('aboutDone').onclick = () => hideSheets();
+$('levelsBtn').onclick = () => showLevels();
+$('levelsClose').onclick = () => hideSheets();
+$('winLevels').onclick = () => showLevels();
+$('again').onclick = () => restart();
+$('retry').onclick = () => restart();
+$('next').onclick = () => {
+  if (S.custom) { showCode(); return; }
+  const n = levelIndex + 1;
+  if (n < LEVELS.length && unlocked(n)) loadLevel(n, true);
+  else { showLevels(); if (n < LEVELS.length && !worldOpen(worldOf(LEVELS[n]))) toast('Collect ' + WORLDS.find(w => w.n === worldOf(LEVELS[n])).need + ' stars to open World ' + worldOf(LEVELS[n]), 'var(--thrust)'); }
+};
+function paintSound() { $('snd').classList.toggle('off', !soundOn); $('sndwave').style.display = soundOn ? '' : 'none'; }
+$('snd').onclick = () => { soundOn = !soundOn; store.set('sound', soundOn); paintSound(); if (soundOn) { unlock(); play('tap'); } else stopMusic(); toast(soundOn ? 'Sound on' : 'Sound off', 'var(--dim)'); };
+$('tMusic').checked = musicOn;
+$('tFx').checked = fxOn;
+$('tFx').addEventListener('change', () => { fxOn = $('tFx').checked; store.set('fx', fxOn); if (fxOn) { unlock(); play('tap'); } });
+$('tMusic').addEventListener('change', () => { musicOn = $('tMusic').checked; store.set('music', musicOn); if (musicOn) { unlock(); startMusic(); } else stopMusic(); });
+
+// ---------- player-made levels: playing one ----------
+const SITE = 'https://gravsling.netlify.app';
+const API = (/(^|\.)gravsling\.netlify\.app$|^localhost$|^127\./.test(location.hostname) ? '' : SITE) + '/api/levels';
+function customHud() {
+  const c = S.custom;
+  $('backEd').hidden = !(c && c.test);
+  $('levelsBtn').hidden = !!(c && c.test);
+  solHud();
+}
+function solHud() { const c = S.custom; $('solBtn').hidden = !(c && !c.test && c.sol); }
+function loadCustom(spec, meta) {
+  const lv = buildLevel(spec);
+  if (document.body.classList.contains('editing')) { document.body.classList.remove('editing'); ED.ptrs.clear(); resize(); }
+  S.custom = Object.assign({ spec }, meta); S.replay = null; S.replayNext = null; S.solHinted = false;
+  LV = lv; customHud();
+  $('lvname').textContent = (meta.test ? 'Testing' : meta.code || 'Shared level') + ' · ' + spec.n;
+  restart(); clearTimeout(S.noteT);
+  toast(spec.n, 'var(--ink)', meta.test ? 'Beat it to share it' : meta.code ? 'Level ' + meta.code : 'Shared level');
+}
+$('solBtn').onclick = () => {
+  const c = S.custom; if (!c || !c.sol || S.replay) return;
+  hideSheets(); toast('Watch the maker’s winning shot', 'var(--thrust)');
+  if (S.mode === 'ready') { S.replay = c.sol; launch({ angle: c.sol.a, power: c.sol.p }); } else S.replayNext = c.sol;
+  $('solBtn').hidden = true;
+};
+// a level packed into a link: works with no server at all
+function b64e(str) { const u = new TextEncoder().encode(str); let b = ''; for (const x of u) b += String.fromCharCode(x); return btoa(b).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
+function b64d(s) { s = s.replace(/-/g, '+').replace(/_/g, '/'); const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return new TextDecoder().decode(u); }
+function levelLink(spec, sol) { return SITE + '/#l=' + b64e(JSON.stringify({ s: spec, w: sol })); }
+function openLink(data) {
+  try { const o = JSON.parse(b64d(data)); const spec = cleanSpec(o.s); let sol = null; try { sol = cleanSol(o.w); } catch (e) {}
+    loadCustom(spec, { sol }); return true;
+  } catch (e) { toast('That level link is broken', 'var(--thrust)'); return false; }
+}
+async function fetchCode(code) {
+  const r = await fetch(API + '/' + encodeURIComponent(code), { headers: { accept: 'application/json' } });
+  let j = null; try { j = await r.json(); } catch (e) {}
+  if (!r.ok) throw new Error((j && j.error) || 'Couldn’t load that code');
+  return j;
+}
+async function playCode(raw) {
+  const code = String(raw || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  if (!/^[A-HJ-NP-Z2-9]{4}$/.test(code)) throw new Error('Codes are 4 letters and numbers, like K7Q2');
+  const j = await fetchCode(code);
+  const spec = cleanSpec(j.spec); let sol = null; try { sol = cleanSol(j.sol); } catch (e) {}
+  hideSheets(); loadCustom(spec, { code, sol });
+}
+function openFromAddress() {
+  try {
+    const q = new URLSearchParams(location.search), h = location.hash;
+    if (h.startsWith('#l=')) { openLink(h.slice(3)); return; }
+    const c = q.get('c') || (h.startsWith('#c=') ? h.slice(3) : '');
+    if (c) playCode(c).catch(e => { showCode(); $('codeIn').value = c.toUpperCase().slice(0, 4); codeMsg(e.message, true); });
+  } catch (e) {}
+}
+function codeMsg(t, bad) { $('codeMsg').textContent = t || ''; $('codeMsg').classList.toggle('err', !!bad); }
+function showCode() {
+  hideSheets(); codeMsg('');
+  const mine = store.get('mine', []), box = $('mine'); box.innerHTML = '';
+  for (const m of mine.slice(0, 8)) {
+    const b = document.createElement('button'); b.className = 'tile'; const t = document.createElement('span'); t.className = 't';
+    const k = document.createElement('b'); k.textContent = m.code; const n = document.createElement('small'); n.textContent = m.name;
+    t.append(k, n); b.append(t); b.onclick = () => { $('codeIn').value = m.code; goCode(); }; box.append(b);
+  }
+  $('mineWrap').hidden = !mine.length;
+  $('codeSheet').hidden = false;
+}
+async function goCode() {
+  codeMsg('Loading…'); $('codeGo').disabled = true;
+  try { await playCode($('codeIn').value); } catch (e) { codeMsg(e.message === 'Failed to fetch' ? 'Couldn’t reach the level library. Check your connection and try again.' : e.message, true); }
+  $('codeGo').disabled = false;
+}
+$('codeBtn').onclick = () => showCode();
+$('codeGo').onclick = () => goCode();
+$('codeIn').addEventListener('keydown', e => { if (e.key === 'Enter') goCode(); });
+$('codeIn').addEventListener('input', () => { const v = $('codeIn').value.toUpperCase().replace(/[^A-Z0-9]/g, ''); if (v !== $('codeIn').value) $('codeIn').value = v; });
+$('codeBack').onclick = () => { if (S.custom) hideSheets(); else showLevels(); };
+$('backEd').onclick = () => openEditor();
+
+// ---------- the level editor ----------
+const ED = { spec: null, sel: null, ptrs: new Map(), drag: null, pinch: null, beaten: null };
+const NEW_SPEC = () => ({ v: 1, n: '', par: 3, s: [300, 900], t: ['moon', 300, 150, 26, 0], b: [['earth', 300, 520, 70, 1, 0]], f: 0, k: 0 });
+const ADD_SIZE = { planet: 60, moon: 24, star: 50, rock: 22, hole: 16 };
+function edLoad() {
+  const d = store.get('draft', null);
+  try { ED.spec = d ? cleanSpec(d) : NEW_SPEC(); ED.spec.n = (d && typeof d.n === 'string') ? d.n : ''; } catch (e) { ED.spec = NEW_SPEC(); }
+}
+function edSave() { store.set('draft', ED.spec); }
+// what the physics depends on: everything but the name and par
+function edKey(spec) { return JSON.stringify([spec.s, spec.t, spec.b, spec.f, spec.k]); }
+function edSpec() { return cleanSpec(Object.assign({}, ED.spec, { n: ED.spec.n || 'My level' })); }
+function edBuild() { LV = buildLevel(edSpec()); S.probe = { x: LV.start.x, y: LV.start.y, vx: 0, vy: 0, t: 0 }; S.trail = []; S.ghost = []; S.fuel = 0; S.shard = false; }
+function openEditor() {
+  hideSheets(); if (!ED.spec) edLoad();
+  S.custom = null; S.replay = null; S.replayNext = null; customHud(); clearTimeout(S.noteT);
+  document.body.classList.add('editing'); resize();
+  showHint(false); S.mode = 'edit'; S.particles = []; S.rings = []; ED.sel = null; ED.ptrs.clear(); ED.drag = ED.pinch = null;
+  edBuild(); edPanel();
+}
+function closeEditor() { document.body.classList.remove('editing'); ED.ptrs.clear(); resize(); loadLevel(levelIndex, false); }
+const toWorld = e => ({ x: (e.clientX - ox) / scale, y: (e.clientY - oy) / scale });
+function edHit(w) {
+  const sp = ED.spec, tol = 24 / scale, near = (x, y, r) => Math.hypot(w.x - x, w.y - y) <= Math.max(r, tol);
+  if (sp.k && near(sp.k[0], sp.k[1], 15)) return { k: 'k' };
+  if (sp.f && near(sp.f[0], sp.f[1], 14)) return { k: 'f' };
+  if (near(sp.s[0], sp.s[1], 18)) return { k: 's' };
+  let best = null;
+  for (let i = 0; i < sp.b.length; i++) { const q = sp.b[i]; if (near(q[1], q[2], q[3]) && (!best || q[3] < best.r)) best = { k: 'b', i, r: q[3] }; }
+  if (near(sp.t[1], sp.t[2], targetZone(sp.t[3])) && (!best || sp.t[3] < best.r)) return { k: 't' };
+  return best ? { k: 'b', i: best.i } : null;
+}
+// the selected thing's array: bodies and the target keep [look, x, y, r, ...]; the pad, fuel and shard keep [x, y]
+function selArr(sel) { const sp = ED.spec; return sel.k === 'b' ? sp.b[sel.i] : sel.k === 't' ? sp.t : sel.k === 's' ? sp.s : sel.k === 'f' ? sp.f : sp.k; }
+function selPos(sel) { const a = selArr(sel); return (sel.k === 'b' || sel.k === 't') ? [a[1], a[2]] : [a[0], a[1]]; }
+function setPos(sel, x, y) {
+  x = Math.round(clampN(x, 0, WORLD.w)); y = Math.round(clampN(y, 0, WORLD.h));
+  const a = selArr(sel); if (sel.k === 'b' || sel.k === 't') { a[1] = x; a[2] = y; } else { a[0] = x; a[1] = y; }
+}
+const selKind = sel => sel.k === 't' ? 'target' : sel.k === 'b' ? LOOKS[ED.spec.b[sel.i][0]][1] : sel.k;
+const sizeRange = sel => sel.k === 't' ? [14, 60] : SIZE[selKind(sel)];
+function edDown(e) {
+  try { cv.setPointerCapture(e.pointerId); } catch (_) {}
+  ED.ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (ED.ptrs.size === 2 && ED.sel && (ED.sel.k === 'b' || ED.sel.k === 't')) {
+    const [a, b] = [...ED.ptrs.values()]; ED.pinch = { d0: Math.hypot(a.x - b.x, a.y - b.y) || 1, r0: selArr(ED.sel)[3] }; ED.drag = null; return;
+  }
+  if (ED.ptrs.size > 1) return;
+  const w = toWorld(e), h = edHit(w);
+  ED.sel = h;
+  if (h) { const [px, py] = selPos(h); ED.drag = { dx: px - w.x, dy: py - w.y }; sfx.grab(); }
+  edPanel();
+}
+function edMove(e) {
+  if (!ED.ptrs.has(e.pointerId)) return;
+  ED.ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (ED.pinch && ED.ptrs.size >= 2 && ED.sel) {
+    const [a, b] = [...ED.ptrs.values()], d = Math.hypot(a.x - b.x, a.y - b.y), [lo, hi] = sizeRange(ED.sel);
+    selArr(ED.sel)[3] = Math.round(clampN(ED.pinch.r0 * d / ED.pinch.d0, lo, hi)); edBuild(); edPanel(); return;
+  }
+  if (ED.drag && ED.sel) { const w = toWorld(e); setPos(ED.sel, w.x + ED.drag.dx, w.y + ED.drag.dy); edBuild(); }
+}
+function edUp(e) {
+  if (!ED.ptrs.delete(e.pointerId)) return;
+  if (ED.ptrs.size < 2) ED.pinch = null;
+  if (ED.ptrs.size === 0) { ED.drag = null; edSave(); }
+}
+function edCount() { $('edCount').textContent = ED.spec.b.length + ' of ' + MAX_BODIES + ' objects'; }
+function edPanel() {
+  const sel = ED.sel; edCount();
+  $('edSel').hidden = !sel; $('edHelp').hidden = !!sel;
+  if (!sel) return;
+  const k = sel.k, a = selArr(sel), isBody = k === 'b' || k === 't', kind = selKind(sel);
+  $('edName').textContent = k === 's' ? 'Launch pad' : k === 'f' ? 'Fuel' : k === 'k' ? 'Star shard' : (k === 't' ? 'Target: ' : '') + cap(LOOKS[a[0]][0]);
+  $('edPick').hidden = !isBody || kind === 'hole';
+  $('edSizeL').hidden = !isBody;
+  if (isBody) { const [lo, hi] = sizeRange(sel); $('edSize').min = lo; $('edSize').max = hi; $('edSize').value = a[3]; }
+  $('edPullL').hidden = !(k === 'b' && kind !== 'rock');
+  if (k === 'b') $('edPull').value = a[4];
+  $('edMoveL').hidden = !isBody;
+  if (isBody) {
+    const o = k === 'b' ? a[5] : a[4], per = o ? Math.abs(o[1]) : 0;
+    for (const btn of $('edMove').children) { const m = btn.dataset.m; btn.classList.toggle('on', m === 'flip' ? !!(o && o[1] < 0) : +m === per); if (m === 'flip') btn.disabled = !o; }
+  }
+  $('edDelL').hidden = k === 's' || k === 't';
+}
+function edLookSet(sel) {
+  if (sel.k === 't') return LOOK_SETS.planet.concat(LOOK_SETS.moon, LOOK_SETS.star);
+  const look = selArr(sel)[0]; for (const n in LOOK_SETS) if (LOOK_SETS[n].includes(look)) return n === 'planet' || n === 'moon' ? LOOK_SETS.planet.concat(LOOK_SETS.moon) : LOOK_SETS[n];
+  return [look];
+}
+function edCycle(d) {
+  const sel = ED.sel; if (!sel) return; const a = selArr(sel), set = edLookSet(sel), i = set.indexOf(a[0]);
+  a[0] = set[(i + d + set.length) % set.length];
+  const [lo, hi] = sizeRange(sel); a[3] = clampN(a[3], lo, hi); edChanged();
+}
+function edChanged() { edBuild(); edPanel(); edSave(); }
+$('edPrev').onclick = () => edCycle(-1);
+$('edNext').onclick = () => edCycle(1);
+$('edSize').addEventListener('input', () => { if (!ED.sel) return; selArr(ED.sel)[3] = +$('edSize').value; edBuild(); });
+$('edSize').addEventListener('change', () => edSave());
+$('edPull').addEventListener('input', () => { if (!ED.sel || ED.sel.k !== 'b') return; selArr(ED.sel)[4] = +$('edPull').value; edBuild(); });
+$('edPull').addEventListener('change', () => edSave());
+// circling: pick the nearest thing that stands still and is not this one
+function orbitOf(sel) { const a = selArr(sel); return sel.k === 'b' ? a[5] : a[4]; }
+function setOrbit(sel, o) { const a = selArr(sel); if (sel.k === 'b') a[5] = o; else a[4] = o; }
+function circledBySomething(i) { const sp = ED.spec; return (sp.t[4] && sp.t[4][0] === i) || sp.b.some(q => q[5] && q[5][0] === i); }
+$('edMove').addEventListener('click', e => {
+  const btn = e.target.closest('button'); if (!btn || !ED.sel) return; const sel = ED.sel, m = btn.dataset.m, cur = orbitOf(sel);
+  if (m === 'flip') { if (cur) setOrbit(sel, [cur[0], -cur[1]]); edChanged(); return; }
+  if (+m === 0) { setOrbit(sel, 0); edChanged(); return; }
+  if (sel.k === 'b' && circledBySomething(sel.i)) { toast('Something circles this one, so it stays still', 'var(--thrust)'); return; }
+  const sp = ED.spec, [x, y] = selPos(sel); let best = -1, bd = Infinity;
+  sp.b.forEach((q, i) => { if ((sel.k === 'b' && i === sel.i) || q[5]) return; const d = Math.hypot(q[1] - x, q[2] - y); if (d < bd) { bd = d; best = i; } });
+  if (best < 0) { toast('Add a planet for it to circle first', 'var(--thrust)'); return; }
+  const c = sp.b[best]; if (bd < c[3] + selArr(sel)[3] + 6) { toast('Move it farther out first, so it can circle ' + LOOKS[c[0]][0], 'var(--thrust)'); return; }
+  setOrbit(sel, [best, (cur && cur[1] < 0 ? -1 : 1) * +m]); edChanged();
+  toast('Circles ' + LOOKS[c[0]][0], 'var(--orbit)');
+});
+$('edDel').onclick = () => {
+  const sel = ED.sel; if (!sel) return; const sp = ED.spec;
+  if (sel.k === 'f') sp.f = 0; else if (sel.k === 'k') sp.k = 0;
+  else if (sel.k === 'b') {
+    const i = sel.i; sp.b.splice(i, 1);
+    const fix = o => !o ? 0 : o[0] === i ? 0 : o[0] > i ? [o[0] - 1, o[1]] : o;
+    for (const q of sp.b) q[5] = fix(q[5]); sp.t[4] = fix(sp.t[4]);
+  }
+  ED.sel = null; edChanged();
+};
+// a free spot for something new: the grid point farthest from everything
+function edSpot(r) {
+  const sp = ED.spec, things = sp.b.map(q => [q[1], q[2], q[3]]).concat([[sp.t[1], sp.t[2], targetZone(sp.t[3])], [sp.s[0], sp.s[1], 30]]);
+  if (sp.f) things.push([sp.f[0], sp.f[1], 20]); if (sp.k) things.push([sp.k[0], sp.k[1], 20]);
+  let best = [300, 500], bs = -Infinity;
+  for (let y = 120; y <= 860; y += 40) for (let x = 60; x <= 540; x += 40) {
+    let s = Infinity; for (const [tx, ty, tr] of things) s = Math.min(s, Math.hypot(x - tx, y - ty) - tr - r);
+    s -= Math.abs(x - 300) * 0.05; if (s > bs) { bs = s; best = [x, y]; }
+  }
+  return best;
+}
+function showAdd() {
+  const sp = ED.spec, full = sp.b.length >= MAX_BODIES;
+  for (const b of $('addGrid').children) { const t = b.dataset.add; b.disabled = t === 'fuel' ? !!sp.f : t === 'shard' ? !!sp.k : full; }
+  $('addCount').textContent = sp.b.length + ' of ' + MAX_BODIES;
+  hideSheets(); $('addSheet').hidden = false;
+}
+$('addGrid').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b || b.disabled) return; const t = b.dataset.add, sp = ED.spec;
+  if (t === 'fuel') { sp.f = edSpot(14); ED.sel = { k: 'f' }; }
+  else if (t === 'shard') { sp.k = edSpot(15); ED.sel = { k: 'k' }; }
+  else { const r = ADD_SIZE[t], [x, y] = edSpot(r); sp.b.push([LOOK_SETS[t][0], x, y, r, 1, 0]); ED.sel = { k: 'b', i: sp.b.length - 1 }; }
+  hideSheets(); edChanged(); sfx.ping();
+});
+$('edAdd').onclick = () => showAdd();
+$('addClose').onclick = () => hideSheets();
+$('edExit').onclick = () => closeEditor();
+$('edNew').onclick = () => {
+  if (!confirm('Start a new level? This clears the one you are making.')) return;
+  ED.spec = NEW_SPEC(); ED.sel = null; ED.beaten = null; edChanged();
+};
+$('makeBtn').onclick = () => openEditor();
+$('edTest').onclick = () => {
+  const spec = edSpec();
+  loadCustom(spec, { test: true });
+};
+function drawEditor() {
+  ctx.save(); ctx.strokeStyle = 'rgba(150,175,255,0.28)'; ctx.lineWidth = 1.5; ctx.setLineDash([6, 8]);
+  ctx.strokeRect(sx(0), sy(0), WORLD.w * scale, WORLD.h * scale); ctx.restore();
+  ctx.save(); ctx.fillStyle = 'rgba(255,181,71,0.9)'; ctx.font = labelFont(); ctx.textAlign = 'center';
+  ctx.fillText('START', sx(ED.spec.s[0]), sy(ED.spec.s[1]) + 22 * scale + 14); ctx.restore();
+  const sel = ED.sel; if (!sel) return;
+  const [x, y] = selPos(sel), a = selArr(sel);
+  const r = sel.k === 'b' ? a[3] * ((PAD[a[0]] === 2.35) ? 1.15 : 1) : sel.k === 't' ? targetZone(a[3]) : sel.k === 's' ? 22 : 18;
+  ctx.save(); ctx.translate(sx(x), sy(y)); ctx.rotate(S.time * 0.8);
+  ctx.strokeStyle = 'rgba(255,181,71,0.95)'; ctx.lineWidth = 2.5; ctx.setLineDash([10, 8]);
+  ctx.beginPath(); ctx.arc(0, 0, r * scale + 7, 0, 6.283); ctx.stroke(); ctx.restore();
+}
+
+// ---------- sharing a level you beat ----------
+let shPar = 3;
+function paintPar() { for (const b of $('shPar').children) b.classList.toggle('on', +b.dataset.p === shPar); }
+$('shPar').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { shPar = +b.dataset.p; paintPar(); } });
+function showShare() {
+  hideSheets();
+  $('shName').value = ED.spec.n || ''; shPar = clampN(S.launches || 3, 1, 5); paintPar();
+  $('shForm').hidden = false; $('shOut').hidden = true; $('shGetRow').hidden = false; $('shDoneRow').hidden = true;
+  $('shMsg').classList.remove('err');
+  $('shMsg').textContent = 'Anyone can type the code in to play it. Your winning shot is saved with it, so players can watch it if they get stuck.';
+  $('shareSheet').hidden = false;
+}
+function shareReady() {
+  // the saved win must belong to the level exactly as it is now
+  const b = ED.beaten; if (!b || b.key !== edKey(edSpec())) return null;
+  const name = cleanName($('shName').value); ED.spec.n = name === 'Untitled level' ? '' : name; ED.spec.par = shPar; edSave();
+  return { spec: cleanSpec(Object.assign({}, ED.spec, { n: name })), sol: b.sol };
+}
+async function copyText(t) { try { await navigator.clipboard.writeText(t); return true; } catch (e) { return false; } }
+function showCopyBox(t) {
+  const m = $('shMsg'); m.textContent = 'Copy this: '; const box = document.createElement('textarea'); box.className = 'copybox'; box.readOnly = true; box.rows = 3; box.value = t;
+  m.append(box); box.focus(); box.select();
+}
+let shLast = null;
+$('shGet').onclick = async () => {
+  const r = shareReady(); if (!r) { $('shMsg').textContent = 'The level changed since you beat it. Beat it again to share it.'; $('shMsg').classList.add('err'); return; }
+  $('shGet').disabled = true; $('shMsg').classList.remove('err'); $('shMsg').textContent = 'Checking your winning shot…';
+  try {
+    const res = await fetch(API, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(r) });
+    let j = null; try { j = await res.json(); } catch (e) {}
+    if (!res.ok || !j || !j.code) throw new Error((j && j.error) || 'The level library didn’t answer');
+    shLast = { code: j.code, name: r.spec.n };
+    const mine = store.get('mine', []).filter(m => m.code !== j.code); mine.unshift(shLast); store.set('mine', mine.slice(0, 30));
+    $('shCode').textContent = j.code; $('shOut').hidden = false; $('shForm').hidden = true; $('shGetRow').hidden = true; $('shDoneRow').hidden = false;
+    $('shMsg').textContent = 'Anyone can play it at ' + SITE.replace('https://', '') + ' with this code.';
+    sfx.win();
+  } catch (e) {
+    $('shMsg').textContent = (e.message === 'Failed to fetch' ? 'Couldn’t reach the level library right now.' : e.message) + ' You can still share it with a link.';
+    $('shMsg').classList.add('err');
+  }
+  $('shGet').disabled = false;
+};
+$('shShare').onclick = async () => {
+  if (!shLast) return; const url = SITE + '/?c=' + shLast.code;
+  if (navigator.share) { try { await navigator.share({ title: 'Gravsling: ' + shLast.name, text: 'Can you beat my Gravsling level? Code ' + shLast.code, url }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
+  if (await copyText(url)) toast('Link copied', 'var(--win)'); else showCopyBox(url);
+};
+$('shCopy').onclick = async () => { if (shLast && await copyText(shLast.code)) toast('Code copied', 'var(--win)'); else if (shLast) showCopyBox(shLast.code); };
+$('shLink').onclick = async () => {
+  const r = shareReady(); if (!r) { $('shMsg').textContent = 'The level changed since you beat it. Beat it again to share it.'; $('shMsg').classList.add('err'); return; }
+  const url = levelLink(r.spec, r.sol);
+  if (await copyText(url)) toast('Link copied', 'var(--win)'); else showCopyBox(url);
+};
+$('shEdit').onclick = () => openEditor();
+
+// ---------- simulation ----------
+function update(dt) {
+  S.time += dt;
+  if (S.mode === 'flying') {
+    S.acc += dt * tune.speed;
+    let guard = 0;
+    while (S.acc >= DT && S.mode === 'flying' && guard++ < 600) {
+      S.acc -= DT;
+      if (S.replay && S.replay.n && S.fuel === 1 && S.steps === S.replay.n[0]) fuelAt(S.replay.n[1], S.replay.n[2]);
+      const ev = stepProbe(S.probe, LV, S.shot || tune); S.steps++;
+      if (!S.shard && touchesPickup(S.probe, LV)) { S.shard = true; updateHud(); sfx.ping(); buzz(10); burst(LV.pickup.x, LV.pickup.y, 24, 'thrust', 110); toast('Star shard', 'var(--thrust)'); }
+      if (S.fuel === 0 && touchesFuel(S.probe, LV)) { S.fuel = 1; sfx.ping(); buzz(10); burst(LV.fuel.x, LV.fuel.y, 20, 'fuel', 100); toast('Fuel! Tap to nudge', 'var(--orbit)'); }
+      if (ev) { endFlight(ev); break; }
+    }
+    const last = S.trail[S.trail.length - 1];
+    if (S.mode === 'flying' && (!last || Math.hypot(S.probe.x - last.x, S.probe.y - last.y) > 3)) S.trail.push({ x: S.probe.x, y: S.probe.y });
+    if (S.trail.length > 900) S.trail.shift();
+  } else S.acc = 0;
+  if (S.mode === 'result') { S.resultT += dt; if (S.resultT > 1.0) resetProbe(); }
+  if (S.mode === 'ready' && S.replayNext) { const r = S.replayNext; S.replayNext = null; S.replay = r; launch({ angle: r.a, power: r.p }); }
+  for (const p of S.particles) { p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= 0.97; p.vy *= 0.97; p.life -= dt; }
+  S.particles = S.particles.filter(p => p.life > 0);
+  for (const r of S.rings) r.t += dt; S.rings = S.rings.filter(r => r.t < 1.4);
+  S.shake = Math.max(0, S.shake - dt * 3);
+}
+
+// ---------- drawing ----------
+function bodyNow(b) { return bodyAt(b, S.probe ? S.probe.t : 0); }
+function drawTrack(b) {
+  // the path a moving asteroid follows, so you can plan around it
+  const m = b.move; if (!m) return;
+  ctx.save(); ctx.strokeStyle = 'rgba(200,210,235,0.16)'; ctx.lineWidth = 1.5; ctx.setLineDash([2, 7]); ctx.beginPath();
+  if (m.orbit) ctx.arc(sx(m.cx), sy(m.cy), m.R * scale, 0, 6.283); else { ctx.moveTo(sx(b.x), sy(b.y)); ctx.lineTo(sx(m.x2), sy(m.y2)); }
+  ctx.stroke(); ctx.restore();
+}
+function drawBody(b) {
+  const q = bodyNow(b), x = sx(q.x), y = sy(q.y), r = b.r * scale, img = IMGS[b.id];
+  if (b.hole) {
+    // black hole: rings sliding inward much faster, a warm haze, and the glowing disc turning
+    ctx.save();
+    for (let i = 0; i < 5; i++) {
+      const ph = ((S.time * 0.35 + i / 5) % 1), rr = r * (1.4 + 6.5 * (1 - ph));
+      ctx.strokeStyle = `rgba(190,140,255,${0.12 * Math.sin(ph * Math.PI)})`; ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.arc(x, y, rr, 0, 6.283); ctx.stroke();
+    }
+    ctx.globalCompositeOperation = 'lighter'; const g = r * 9; ctx.drawImage(holeGlow, x - g / 2, y - g / 2, g, g);
+    ctx.restore();
+    if (img && img.complete && img.naturalWidth) { const d = 2 * r * PAD.blackhole; ctx.save(); ctx.translate(x, y); ctx.rotate(S.time * 0.5); ctx.drawImage(img, -d / 2, -d / 2, d, d); ctx.restore(); }
+    else { ctx.fillStyle = '#000'; ctx.beginPath(); ctx.arc(x, y, r, 0, 6.283); ctx.fill(); ctx.strokeStyle = '#ff9a40'; ctx.lineWidth = 3; ctx.stroke(); }
+    return;
+  }
+  if (b.rock) {
+    // asteroids: no real pull to show, just a slow tumble
+    if (img && img.complete && img.naturalWidth) {
+      const d = 2 * r * (PAD[b.id] || 1), spin = ((b.x * 7 + b.y * 3) % 2 ? 1 : -1) * (0.25 + (b.r % 5) * 0.06);
+      ctx.save(); ctx.translate(x, y); ctx.rotate(S.time * spin + b.x); ctx.drawImage(img, -d / 2, -d / 2, d, d); ctx.restore();
+    } else { ctx.fillStyle = '#6d6a66'; ctx.beginPath(); ctx.arc(x, y, r, 0, 6.283); ctx.fill(); }
+    return;
+  }
+  // gravity ripples: slow rings drifting inward
+  ctx.save();
+  const rc = b.sun ? '255,170,80' : '111,211,255';
+  for (let i = 0; i < 4; i++) {
+    const ph = ((S.time * 0.18 + i / 4) % 1), rr = r * (1.25 + (b.sun ? 1.4 : 2.6) * (1 - ph));
+    ctx.strokeStyle = `rgba(${rc},${0.10 * Math.sin(ph * Math.PI)})`; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.arc(x, y, rr, 0, 6.283); ctx.stroke();
+  }
+  ctx.restore();
+  if (b.sun) {
+    ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.55 + 0.1 * Math.sin(S.time * 1.3);
+    const g = r * 4.2; ctx.drawImage(STAR_GLOW[b.id] || sunGlow, x - g / 2, y - g / 2, g, g); ctx.restore();
+  }
+  if (img && img.complete && img.naturalWidth) { const d = 2 * r * (PAD[b.id] || 1); ctx.drawImage(img, x - d / 2, y - d / 2, d, d); }
+  else { const g = ctx.createRadialGradient(x - r * .4, y - r * .4, r * .1, x, y, r); g.addColorStop(0, b.sun ? '#ffd27a' : '#9cc4ff'); g.addColorStop(1, b.sun ? '#c55a12' : '#10203a'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r, 0, 6.283); ctx.fill(); }
+}
+function labelFont() { return `600 ${Math.max(10, 11 * Math.min(1.3, scale * 1.6))}px Inter, sans-serif`; }
+function drawTarget() {
+  const t = LV.target, tq = bodyNow(t), x = sx(tq.x), y = sy(tq.y);
+  const pulse = 0.5 + 0.5 * Math.sin(S.time * 2.4);
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.25 + 0.2 * pulse;
+  const gr = t.zone * scale * 2.6; ctx.drawImage(blueGlow, x - gr / 2, y - gr / 2, gr, gr);
+  ctx.restore();
+  drawBody(t);
+  ctx.save(); ctx.translate(x, y); ctx.rotate(S.time * 0.4);
+  ctx.strokeStyle = `rgba(157,255,176,${0.55 + 0.35 * pulse})`; ctx.lineWidth = 2; ctx.setLineDash([7, 9]);
+  ctx.beginPath(); ctx.arc(0, 0, t.zone * scale, 0, 6.283); ctx.stroke(); ctx.restore();
+  ctx.fillStyle = 'rgba(157,255,176,0.9)'; ctx.font = labelFont(); ctx.textAlign = 'center';
+  ctx.fillText('TARGET', x, y - t.zone * scale - 8);
+}
+function drawPickup() {
+  if (S.shard || !LV.pickup) return;
+  const k = LV.pickup, x = sx(k.x), y = sy(k.y), r = k.r * scale, bob = Math.sin(S.time * 2) * 2;
+  // attention pulse: a ring that swells out every 1.6 s and a breathing glow; the label only on the first level
+  const ph = (S.time % 1.6) / 1.6, beat = 0.5 + 0.5 * Math.sin(S.time * 3.9);
+  ctx.save();
+  ctx.strokeStyle = `rgba(255,181,71,${0.7 * (1 - ph)})`; ctx.lineWidth = 2.5 * (1 - ph) + 0.5;
+  ctx.beginPath(); ctx.arc(x, y + bob, r * (1.3 + 2.4 * ph), 0, 6.283); ctx.stroke();
+  if (LV.tutorial) {
+    ctx.fillStyle = `rgba(255,214,140,${0.7 + 0.3 * beat})`; ctx.font = labelFont(); ctx.textAlign = 'center';
+    ctx.fillText('STAR SHARD', x, y + bob - r * 2.2 - 6);
+  }
+  ctx.restore();
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  const g = r * (4 + 1.6 * beat); ctx.globalAlpha = 0.6 + 0.35 * beat; ctx.drawImage(glow, x - g / 2, y + bob - g / 2, g, g);
+  ctx.translate(x, y + bob); ctx.rotate(S.time * 0.9); ctx.globalAlpha = 1; ctx.fillStyle = '#ffe3a8';
+  ctx.beginPath();
+  for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, rr = i % 2 ? r * 0.32 : r; ctx.lineTo(Math.cos(a) * rr, Math.sin(a) * rr); }
+  ctx.closePath(); ctx.fill(); ctx.restore();
+}
+function drawFuel() {
+  if (!LV.fuel || S.fuel !== 0) return;
+  const k = LV.fuel, x = sx(k.x), y = sy(k.y), r = k.r * scale, beat = 0.5 + 0.5 * Math.sin(S.time * 3.2);
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  const g = r * (3.6 + beat); ctx.globalAlpha = 0.55 + 0.35 * beat; ctx.drawImage(fuelGlow, x - g / 2, y - g / 2, g, g);
+  ctx.restore();
+  // a small canister: rounded body and a cap
+  ctx.save(); ctx.translate(x, y); ctx.rotate(Math.sin(S.time * 1.4) * 0.25);
+  ctx.fillStyle = '#c9ffe9'; ctx.strokeStyle = '#2bd9a0'; ctx.lineWidth = 1.5;
+  const w = r * 0.95, h = r * 1.45;
+  ctx.beginPath(); ctx.roundRect ? ctx.roundRect(-w / 2, -h / 2, w, h, w * 0.3) : ctx.rect(-w / 2, -h / 2, w, h); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#2bd9a0'; ctx.fillRect(-w * 0.22, -h / 2 - r * 0.28, w * 0.44, r * 0.3);
+  ctx.fillRect(-w / 2, -h * 0.08, w, h * 0.16);
+  ctx.restore();
+  if (LV.fuelLabel) { ctx.fillStyle = `rgba(150,255,210,${0.7 + 0.3 * beat})`; ctx.font = labelFont(); ctx.textAlign = 'center'; ctx.fillText('FUEL', x, y - r * 1.9 - 4); }
+}
+function drawPad() {
+  const x = sx(LV.start.x), y = sy(LV.start.y), r = 18 * scale;
+  ctx.save(); ctx.strokeStyle = 'rgba(255,181,71,0.35)'; ctx.lineWidth = 1.5; ctx.setLineDash([3, 5]);
+  ctx.beginPath(); ctx.arc(x, y, r * 1.6, 0, 6.283); ctx.stroke(); ctx.restore();
+}
+function drawPath(pts, alpha, width, color) {
+  if (pts.length < 2) return;
+  ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  const n = pts.length;
+  for (let i = 1; i < n; i++) {
+    const f = i / n; ctx.strokeStyle = color(f * alpha); ctx.lineWidth = width * (0.35 + 0.65 * f);
+    ctx.beginPath(); ctx.moveTo(sx(pts[i - 1].x), sy(pts[i - 1].y)); ctx.lineTo(sx(pts[i].x), sy(pts[i].y)); ctx.stroke();
+  }
+  ctx.restore();
+}
+function drawGhost() {
+  if (S.ghost.length < 2 || S.mode === 'flying') return;
+  ctx.save(); ctx.fillStyle = 'rgba(150,175,255,0.22)';
+  for (let i = 0; i < S.ghost.length; i += 3) { ctx.beginPath(); ctx.arc(sx(S.ghost[i].x), sy(S.ghost[i].y), 1.3, 0, 6.283); ctx.fill(); }
+  ctx.restore();
+}
+function drawAim() {
+  const a = aimVector(); if (!a) return;
+  const px = sx(LV.start.x), py = sy(LV.start.y);
+  // rubber band back from the probe and a power arc
+  const len = a.power * maxDragPx() * 0.55, bx = px - Math.cos(a.angle) * len, by = py - Math.sin(a.angle) * len;
+  ctx.save();
+  ctx.strokeStyle = 'rgba(255,181,71,0.75)'; ctx.lineWidth = 2.5; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(bx, by); ctx.stroke();
+  ctx.fillStyle = 'rgba(255,181,71,0.9)'; ctx.beginPath(); ctx.arc(bx, by, 5, 0, 6.283); ctx.fill();
+  ctx.strokeStyle = 'rgba(150,175,255,0.18)'; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(px, py, 30, -Math.PI / 2, Math.PI * 1.5); ctx.stroke();
+  ctx.strokeStyle = a.power > 0.97 ? '#ff7a59' : 'rgba(255,181,71,0.95)';
+  ctx.beginPath(); ctx.arc(px, py, 30, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * a.power); ctx.stroke();
+  ctx.fillStyle = 'rgba(233,238,252,0.85)'; ctx.font = '600 12px Inter, sans-serif'; ctx.textAlign = 'center';
+  ctx.fillText(Math.round(a.power * 100) + '%', px, py + 50);
+  // predicted path
+  if (tune.aim > 0) {
+    const v = launchVel(a.angle, a.power, tune), p = { x: LV.start.x, y: LV.start.y, vx: v.vx, vy: v.vy, t: 0 };
+    const steps = Math.round(tune.aim * (LV.aim || 1) / DT);
+    for (let i = 1; i <= steps; i++) {
+      const ev = stepProbe(p, LV, tune);
+      if (i % 7 === 0) { const f = 1 - i / steps; ctx.fillStyle = `rgba(233,238,252,${0.15 + 0.7 * f})`; ctx.beginPath(); ctx.arc(sx(p.x), sy(p.y), 1.2 + 2.2 * f, 0, 6.283); ctx.fill(); }
+      if (ev) break;
+    }
+  }
+  ctx.restore();
+}
+function drawProbe() {
+  if (S.mode === 'result' || S.mode === 'won') return;
+  const p = S.probe, x = sx(p.x), y = sy(p.y);
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  const pulse = S.mode === 'ready' ? 0.75 + 0.25 * Math.sin(S.time * 4) : 1;
+  const g = 46 * pulse; ctx.drawImage(glow, x - g / 2, y - g / 2, g, g);
+  ctx.restore();
+  if (S.mode === 'flying' && S.fuel === 1) {
+    const ph = (S.time % 0.9) / 0.9; ctx.save(); ctx.strokeStyle = `rgba(90,255,190,${0.8 * (1 - ph)})`; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(x, y, 10 + 18 * ph, 0, 6.283); ctx.stroke(); ctx.restore();
+  }
+  ctx.save(); ctx.translate(x, y);
+  const av = aimVector();
+  const ang = S.mode === 'flying' ? Math.atan2(p.vy, p.vx) : (av ? av.angle : -Math.PI / 2);
+  ctx.rotate(ang);
+  ctx.fillStyle = '#fff6e6'; ctx.beginPath(); ctx.moveTo(8, 0); ctx.lineTo(-5, 5); ctx.lineTo(-3, 0); ctx.lineTo(-5, -5); ctx.closePath(); ctx.fill();
+  ctx.restore();
+}
+function drawParticles() {
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  for (const p of S.particles) {
+    const f = Math.max(0, p.life / p.max), s = (p.c === 'orbit' ? 16 : 14) * (0.4 + f);
+    ctx.globalAlpha = f; ctx.drawImage(p.c === 'orbit' ? blueGlow : p.c === 'fuel' ? fuelGlow : glow, sx(p.x) - s / 2, sy(p.y) - s / 2, s, s);
+  }
+  ctx.restore();
+  for (const r of S.rings) {
+    if (r.t < 0) continue; const f = r.t / 1.4;
+    ctx.strokeStyle = `rgba(157,255,176,${(1 - f) * 0.8})`; ctx.lineWidth = 3 * (1 - f) + 0.5;
+    ctx.beginPath(); ctx.arc(sx(r.x), sy(r.y), (LV.target.zone + 140 * f) * scale, 0, 6.283); ctx.stroke();
+  }
+}
+function draw() {
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  if (backdrop) ctx.drawImage(backdrop, 0, 0, W, H);
+  for (const s of stars) { const a = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(S.time * s.f + s.p)); ctx.fillStyle = `rgba(230,238,255,${a})`; ctx.fillRect(s.x, s.y, s.s, s.s); }
+  ctx.save();
+  if (S.shake > 0) { const m = S.shake * 6; ctx.translate((Math.random() - .5) * m, (Math.random() - .5) * m); }
+  drawPad();
+  drawGhost();
+  for (const b of LV.bodies) drawTrack(b);
+  drawTrack(LV.target);
+  for (const b of LV.bodies) drawBody(b);
+  drawTarget();
+  drawPickup();
+  drawFuel();
+  drawPath(S.trail, 1, 3.2, a => `rgba(255,181,71,${a * 0.85})`);
+  if (S.mode === 'aiming') drawAim();
+  drawProbe();
+  drawParticles();
+  if (S.mode === 'edit') drawEditor();
+  ctx.restore();
+}
+
+let lastT = performance.now();
+function frame(now) {
+  const dt = Math.min(0.05, (now - lastT) / 1000); lastT = now;
+  update(dt); draw(); requestAnimationFrame(frame);
+}
+addEventListener('resize', resize);
+resize(); paintSound(); loadLevel(levelIndex, false); requestAnimationFrame(frame);
+openFromAddress();
+</script>
+
+</html>
