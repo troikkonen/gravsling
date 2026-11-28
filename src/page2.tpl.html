@@ -574,6 +574,7 @@ function showLevels() {
     const cr = card.getBoundingClientRect(), tr = cur.getBoundingClientRect(), headH = pin ? pin.offsetHeight : 0;
     if (tr.bottom > cr.bottom - 8) card.scrollTop = tr.top - cr.top - headH - 40;
   }
+  if (/[?&]probe\b/.test(location.search)) setTimeout(() => { const r = card.getBoundingClientRect(), sr = $('levelSheet').getBoundingClientRect(); document.title = `card ${Math.round(r.top)}..${Math.round(r.bottom)} st ${card.scrollTop} sheet ${Math.round(sr.top)}..${Math.round(sr.bottom)} ih ${innerHeight} sy ${scrollY} ch ${document.documentElement.clientHeight}`; }, 800);
 }
 $('levelGrid').addEventListener('click', e => { const b = e.target.closest('.tile'); if (!b || b.disabled) return; loadLevel(+b.dataset.i, true); });
 
