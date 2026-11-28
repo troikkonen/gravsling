@@ -69,6 +69,8 @@
     text-shadow: 0 2px 18px rgba(0,0,0,.8); pointer-events: none; opacity: 0; transition: opacity .25s; text-align: center; width: max-content; max-width: 90vw;
   }
   #toast small { display: block; font: 500 12px var(--body); letter-spacing: .14em; color: var(--dim); text-transform: uppercase; margin-bottom: 4px; }
+  /* anything marked hidden stays hidden, even where a class sets display */
+  [hidden] { display: none !important; }
   .sheet {
     position: fixed; left: 0; right: 0; bottom: 0; z-index: 5;
     padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
