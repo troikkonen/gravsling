@@ -424,7 +424,15 @@ function updateHud() {
   $('shard').textContent = S.shard ? 'Got it' : '–';
   $('shard').style.color = S.shard ? 'var(--thrust)' : '';
 }
-function showHint(on) { $('hint').style.opacity = on ? 1 : 0; }
+function showHint(on) { $('hint').style.opacity = on ? 1 : 0; if (on) placeHint(); }
+// keep the start hint off the probe: it sits above the score chips unless that would cover the probe, then it moves just above the probe
+function placeHint() {
+  const h = $('hint'); if (!LV || !LV.start) return;
+  h.style.bottom = '';
+  const r = h.getBoundingClientRect(), p = S.probe || LV.start, py = sy(p.y), clear = 34;
+  if (r.top < py + clear && r.bottom > py - clear) h.style.bottom = Math.round(H - (py - clear)) + 'px';
+}
+addEventListener('resize', () => requestAnimationFrame(() => { if ($('hint').style.opacity === '1') placeHint(); }));
 function toast(msg, color, eyebrow) {
   const t = $('toast'); t.innerHTML = ''; if (eyebrow) { const s = document.createElement('small'); s.textContent = eyebrow; t.appendChild(s); }
   t.appendChild(document.createTextNode(msg)); t.style.color = color || 'var(--ink)'; t.style.opacity = 1;
