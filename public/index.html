@@ -1132,7 +1132,13 @@ function showLevels() {
   }).join('');
   $('totalStars').textContent = total + ' / ' + LEVELS.length * 3 + ' stars';
   $('levelSheet').hidden = false;
-  const cur = $('levelGrid').querySelector('.tile.current'); if (cur) cur.scrollIntoView({ block: 'nearest' });
+  // scroll only the card (never the page) so the current level sits just under the pinned title
+  const card = $('levelSheet').querySelector('.card'), pin = card.querySelector('.pin'), cur = $('levelGrid').querySelector('.tile.current');
+  card.scrollTop = 0;
+  if (cur) {
+    const cr = card.getBoundingClientRect(), tr = cur.getBoundingClientRect(), headH = pin ? pin.offsetHeight : 0;
+    if (tr.bottom > cr.bottom - 8) card.scrollTop = tr.top - cr.top - headH - 40;
+  }
 }
 $('levelGrid').addEventListener('click', e => { const b = e.target.closest('.tile'); if (!b || b.disabled) return; loadLevel(+b.dataset.i, true); });
 
