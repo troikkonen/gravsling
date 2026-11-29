@@ -14,7 +14,7 @@ function loadCustom(spec, meta) {
   S.custom = Object.assign({ spec }, meta); S.replay = null; S.replayNext = null; S.solHinted = false;
   LV = lv; customHud();
   const by = !meta.test && spec.a ? spec.a : '';
-  $('lvname').textContent = (meta.test ? 'Testing' : meta.code || 'Shared level') + ' · ' + spec.n + (by ? ' · by ' + by : '');
+  $('lvname').textContent = (meta.test ? 'Testing · ' : meta.code ? meta.code + ' · ' : by ? '' : 'Shared level · ') + spec.n + (by ? ' · by ' + by : '');
   restart(); clearTimeout(S.noteT);
   toast(by ? spec.n + ', by ' + by : spec.n, 'var(--ink)', meta.test ? 'Beat it to share it' : meta.code ? 'Level ' + meta.code : 'Shared level', by ? 2800 : 0);
 }
