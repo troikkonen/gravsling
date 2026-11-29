@@ -309,6 +309,7 @@
     <h2 id="shareTitle">You beat your level</h2>
     <div id="shForm">
       <label class="field" for="shName">Level name<input type="text" id="shName" maxlength="28" autocomplete="off" placeholder="My level"></label>
+      <label class="field" for="shBy" style="margin-top:12px">Your name, shown as "by …" to players<input type="text" id="shBy" maxlength="20" autocomplete="nickname" placeholder="Optional"></label>
       <div class="field" style="margin-top:12px">Par: launches for the second star<div class="seg" id="shPar"><button data-p="1">1</button><button data-p="2">2</button><button data-p="3">3</button><button data-p="4">4</button><button data-p="5">5</button></div></div>
     </div>
     <div id="shOut" hidden><p class="muted">Your share code</p><div class="bigcode" id="shCode"></div></div>
@@ -382,7 +383,7 @@ function touchesPickup(p, lv) { const k = lv.pickup; if (!k) return false; const
 // ---------- player-made levels ----------
 // A level is saved as a small "spec". The game and the server both turn a spec into a playable level
 // with buildLevel(), so the server can replay the maker's winning shot and know the level can be beaten.
-// spec: { v: 1, n: name, par, s: [x, y], t: [look, x, y, r, orbit], b: [[look, x, y, r, pull, orbit], ...], f: [x, y] or 0, k: [x, y] or 0 }
+// spec: { v: 1, n: name, a: maker's name (optional), par, s: [x, y], t: [look, x, y, r, orbit], b: [[look, x, y, r, pull, orbit], ...], f: [x, y] or 0, k: [x, y] or 0 }
 // orbit: 0, or [index of the body it circles, seconds per lap]; a minus lap time circles the other way.
 const LOOKS = {
   earth: ['Earth', 'planet'], mars: ['Mars', 'planet'], venus: ['Venus', 'planet'], mercury: ['Mercury', 'planet'],
@@ -402,7 +403,7 @@ const LOOK_SETS = {
   rock: ['rock1', 'rock2', 'rock3', 'rock4'],
   hole: ['blackhole'],
 };
-const MAX_BODIES = 12, NAME_MAX = 28;
+const MAX_BODIES = 12, NAME_MAX = 28, BY_MAX = 20;
 const SIZE = { planet: [14, 110], star: [16, 120], rock: [10, 40], hole: [10, 26] };
 const PULL = [0.4, 1.8];
 const clampN = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -411,8 +412,13 @@ function lookKind(look) { const L = LOOKS[look]; if (!L) throw new Error('Unknow
 function bodyMu(kind, r, pull) { return kind === 'rock' ? 40 * r * r : kind === 'hole' ? 14000 * r * r * pull : 360 * r * r * pull; }
 const targetZone = r => Math.max(28, Math.round(r + 16));
 function cleanName(s) {
-  s = String(s == null ? '' : s).normalize('NFC').replace(/[\u0000-\u001f\u007f-\u009f​-‏‪-‮⁦-⁩]/g, '').replace(/\s+/g, ' ').trim();
+  s = String(s == null ? '' : s).normalize('NFC').replace(/[\u0000-\u001f\u007f-\u009f<>​-‏‪-‮⁦-⁩]/g, '').replace(/\s+/g, ' ').trim();
   return Array.from(s).slice(0, NAME_MAX).join('').trim() || 'Untitled level';
+}
+// the maker's name, shown as "by ..."; empty when they leave it blank
+function cleanBy(s) {
+  s = String(s == null ? '' : s).normalize('NFC').replace(/[\u0000-\u001f\u007f-\u009f<>\u200b-\u200f\u202a-\u202e\u2066-\u2069]/g, '').replace(/\s+/g, ' ').trim();
+  return Array.from(s).slice(0, BY_MAX).join('').trim();
 }
 // check every field and round it, so a spec from anywhere becomes a safe, exact level
 function cleanSpec(sp) {
@@ -438,11 +444,13 @@ function cleanSpec(sp) {
   const tk = lookKind(t0[0]); if (tk === 'rock' || tk === 'hole') throw new Error('The target must be a planet, moon or star');
   const [tx, ty] = xy([t0[1], t0[2]], 'target');
   const t = [t0[0], tx, ty, Math.round(numIn(t0[3], 14, 60, 'target size')), orbit(t0[4], -1)];
-  return {
+  const out = {
     v: 1, n: cleanName(sp.n), par: Math.round(numIn(sp.par == null ? 3 : sp.par, 1, 5, 'par')),
     s: xy(sp.s, 'start'), t, b,
     f: Array.isArray(sp.f) ? xy(sp.f, 'fuel') : 0, k: Array.isArray(sp.k) ? xy(sp.k, 'star shard') : 0,
   };
+  const by = cleanBy(sp.a); if (by) out.a = by; // older levels have no maker's name, and still load the same
+  return out;
 }
 function orbitMove(x, y, o, bodies) {
   const c = bodies[o[0]], dx = x - c.x, dy = y - c.y;
@@ -1005,10 +1013,10 @@ function placeHint() {
   if (r.top < py + clear && r.bottom > py - clear) h.style.bottom = Math.round(H - (py - clear)) + 'px';
 }
 addEventListener('resize', () => requestAnimationFrame(() => { if ($('hint').style.opacity === '1') placeHint(); }));
-function toast(msg, color, eyebrow) {
+function toast(msg, color, eyebrow, ms) {
   const t = $('toast'); t.innerHTML = ''; if (eyebrow) { const s = document.createElement('small'); s.textContent = eyebrow; t.appendChild(s); }
   t.appendChild(document.createTextNode(msg)); t.style.color = color || 'var(--ink)'; t.style.opacity = 1;
-  clearTimeout(t._h); t._h = setTimeout(() => t.style.opacity = 0, eyebrow ? 1600 : 1100);
+  clearTimeout(t._h); t._h = setTimeout(() => t.style.opacity = 0, ms || (eyebrow ? 1600 : 1100));
 }
 const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
 
@@ -1096,7 +1104,7 @@ function endFlight(ev) {
     return;
   }
   S.mode = 'result'; S.resultT = 0;
-  if (S.custom && !S.custom.test && S.custom.sol && S.launches === 3 && !S.solHinted) { S.solHinted = true; setTimeout(() => toast('Tap the bulb to watch the maker’s shot', 'var(--thrust)', 'Stuck?'), 1300); }
+  if (S.custom && !S.custom.test && S.custom.sol && S.launches === 3 && !S.solHinted) { S.solHinted = true; setTimeout(() => toast('Tap the bulb to watch ' + (S.custom.spec.a ? S.custom.spec.a + '’s' : 'the maker’s') + ' shot', 'var(--thrust)', 'Stuck?'), 1300); }
   if (ev.startsWith('hole')) { burst(S.probe.x, S.probe.y, 30, 'orbit', 60); sfx.lost(); buzz([60, 40, 90]); toast('Swallowed by ' + ev.slice(5), 'var(--thrust)'); }
   else if (ev.startsWith('crash')) { burst(S.probe.x, S.probe.y, 46, 'thrust', 190); S.shake = 1; sfx.crash(); buzz([35, 30, 35]); toast('Crashed into ' + ev.slice(6), 'var(--thrust)'); }
   else { sfx.lost(); buzz(25); toast('Lost in space', 'var(--dim)'); }
@@ -1215,13 +1223,14 @@ function loadCustom(spec, meta) {
   if (document.body.classList.contains('editing')) { document.body.classList.remove('editing'); ED.ptrs.clear(); resize(); }
   S.custom = Object.assign({ spec }, meta); S.replay = null; S.replayNext = null; S.solHinted = false;
   LV = lv; customHud();
-  $('lvname').textContent = (meta.test ? 'Testing' : meta.code || 'Shared level') + ' · ' + spec.n;
+  const by = !meta.test && spec.a ? spec.a : '';
+  $('lvname').textContent = (meta.test ? 'Testing' : meta.code || 'Shared level') + ' · ' + spec.n + (by ? ' · by ' + by : '');
   restart(); clearTimeout(S.noteT);
-  toast(spec.n, 'var(--ink)', meta.test ? 'Beat it to share it' : meta.code ? 'Level ' + meta.code : 'Shared level');
+  toast(by ? spec.n + ', by ' + by : spec.n, 'var(--ink)', meta.test ? 'Beat it to share it' : meta.code ? 'Level ' + meta.code : 'Shared level', by ? 2800 : 0);
 }
 $('solBtn').onclick = () => {
   const c = S.custom; if (!c || !c.sol || S.replay) return;
-  hideSheets(); toast('Watch the maker’s winning shot', 'var(--thrust)');
+  hideSheets(); toast('Watch ' + (c.spec && c.spec.a ? c.spec.a + '’s' : 'the maker’s') + ' winning shot', 'var(--thrust)');
   if (S.mode === 'ready') { S.replay = c.sol; launch({ angle: c.sol.a, power: c.sol.p }); } else S.replayNext = c.sol;
   $('solBtn').hidden = true;
 };
@@ -1463,7 +1472,7 @@ function paintPar() { for (const b of $('shPar').children) b.classList.toggle('o
 $('shPar').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { shPar = +b.dataset.p; paintPar(); } });
 function showShare() {
   hideSheets();
-  $('shName').value = ED.spec.n || ''; shPar = clampN(S.launches || 3, 1, 5); paintPar();
+  $('shName').value = ED.spec.n || ''; $('shBy').value = ED.spec.a || store.get('by', ''); shPar = clampN(S.launches || 3, 1, 5); paintPar();
   $('shForm').hidden = false; $('shOut').hidden = true; $('shGetRow').hidden = false; $('shDoneRow').hidden = true;
   $('shMsg').classList.remove('err');
   $('shMsg').textContent = 'Anyone can type the code in to play it. Your winning shot is saved with it, so players can watch it if they get stuck.';
@@ -1472,7 +1481,8 @@ function showShare() {
 function shareReady() {
   // the saved win must belong to the level exactly as it is now
   const b = ED.beaten; if (!b || b.key !== edKey(edSpec())) return null;
-  const name = cleanName($('shName').value); ED.spec.n = name === 'Untitled level' ? '' : name; ED.spec.par = shPar; edSave();
+  const name = cleanName($('shName').value); ED.spec.n = name === 'Untitled level' ? '' : name; ED.spec.par = shPar;
+  const by = cleanBy($('shBy').value); if (by) ED.spec.a = by; else delete ED.spec.a; store.set('by', by); edSave();
   return { spec: cleanSpec(Object.assign({}, ED.spec, { n: name })), sol: b.sol };
 }
 async function copyText(t) { try { await navigator.clipboard.writeText(t); return true; } catch (e) { return false; } }
@@ -1488,7 +1498,7 @@ $('shGet').onclick = async () => {
     const res = await fetch(API, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(r) });
     let j = null; try { j = await res.json(); } catch (e) {}
     if (!res.ok || !j || !j.code) throw new Error((j && j.error) || 'The level library didn’t answer');
-    shLast = { code: j.code, name: r.spec.n };
+    shLast = { code: j.code, name: r.spec.n, by: r.spec.a || '' };
     const mine = store.get('mine', []).filter(m => m.code !== j.code); mine.unshift(shLast); store.set('mine', mine.slice(0, 30));
     $('shCode').textContent = j.code; $('shOut').hidden = false; $('shForm').hidden = true; $('shGetRow').hidden = true; $('shDoneRow').hidden = false;
     $('shMsg').textContent = 'Anyone can play it at ' + SITE.replace('https://', '') + ' with this code.';
@@ -1501,7 +1511,7 @@ $('shGet').onclick = async () => {
 };
 $('shShare').onclick = async () => {
   if (!shLast) return; const url = SITE + '/?c=' + shLast.code;
-  if (navigator.share) { try { await navigator.share({ title: 'Gravsling: ' + shLast.name, text: 'Can you beat my Gravsling level? Code ' + shLast.code, url }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
+  if (navigator.share) { try { await navigator.share({ title: 'Gravsling: ' + shLast.name + (shLast.by ? ' by ' + shLast.by : ''), text: 'Can you beat my Gravsling level? Code ' + shLast.code, url }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
   if (await copyText(url)) toast('Link copied', 'var(--win)'); else showCopyBox(url);
 };
 $('shCopy').onclick = async () => { if (shLast && await copyText(shLast.code)) toast('Code copied', 'var(--win)'); else if (shLast) showCopyBox(shLast.code); };

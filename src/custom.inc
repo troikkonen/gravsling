@@ -2,7 +2,7 @@
 // ---------- player-made levels ----------
 // A level is saved as a small "spec". The game and the server both turn a spec into a playable level
 // with buildLevel(), so the server can replay the maker's winning shot and know the level can be beaten.
-// spec: { v: 1, n: name, par, s: [x, y], t: [look, x, y, r, orbit], b: [[look, x, y, r, pull, orbit], ...], f: [x, y] or 0, k: [x, y] or 0 }
+// spec: { v: 1, n: name, a: maker's name (optional), par, s: [x, y], t: [look, x, y, r, orbit], b: [[look, x, y, r, pull, orbit], ...], f: [x, y] or 0, k: [x, y] or 0 }
 // orbit: 0, or [index of the body it circles, seconds per lap]; a minus lap time circles the other way.
 const LOOKS = {
   earth: ['Earth', 'planet'], mars: ['Mars', 'planet'], venus: ['Venus', 'planet'], mercury: ['Mercury', 'planet'],
@@ -22,7 +22,7 @@ const LOOK_SETS = {
   rock: ['rock1', 'rock2', 'rock3', 'rock4'],
   hole: ['blackhole'],
 };
-const MAX_BODIES = 12, NAME_MAX = 28;
+const MAX_BODIES = 12, NAME_MAX = 28, BY_MAX = 20;
 const SIZE = { planet: [14, 110], star: [16, 120], rock: [10, 40], hole: [10, 26] };
 const PULL = [0.4, 1.8];
 const clampN = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -31,8 +31,13 @@ function lookKind(look) { const L = LOOKS[look]; if (!L) throw new Error('Unknow
 function bodyMu(kind, r, pull) { return kind === 'rock' ? 40 * r * r : kind === 'hole' ? 14000 * r * r * pull : 360 * r * r * pull; }
 const targetZone = r => Math.max(28, Math.round(r + 16));
 function cleanName(s) {
-  s = String(s == null ? '' : s).normalize('NFC').replace(/[\u0000-\u001f\u007f-\u009f​-‏‪-‮⁦-⁩]/g, '').replace(/\s+/g, ' ').trim();
+  s = String(s == null ? '' : s).normalize('NFC').replace(/[\u0000-\u001f\u007f-\u009f<>​-‏‪-‮⁦-⁩]/g, '').replace(/\s+/g, ' ').trim();
   return Array.from(s).slice(0, NAME_MAX).join('').trim() || 'Untitled level';
+}
+// the maker's name, shown as "by ..."; empty when they leave it blank
+function cleanBy(s) {
+  s = String(s == null ? '' : s).normalize('NFC').replace(/[\u0000-\u001f\u007f-\u009f<>\u200b-\u200f\u202a-\u202e\u2066-\u2069]/g, '').replace(/\s+/g, ' ').trim();
+  return Array.from(s).slice(0, BY_MAX).join('').trim();
 }
 // check every field and round it, so a spec from anywhere becomes a safe, exact level
 function cleanSpec(sp) {
@@ -58,11 +63,13 @@ function cleanSpec(sp) {
   const tk = lookKind(t0[0]); if (tk === 'rock' || tk === 'hole') throw new Error('The target must be a planet, moon or star');
   const [tx, ty] = xy([t0[1], t0[2]], 'target');
   const t = [t0[0], tx, ty, Math.round(numIn(t0[3], 14, 60, 'target size')), orbit(t0[4], -1)];
-  return {
+  const out = {
     v: 1, n: cleanName(sp.n), par: Math.round(numIn(sp.par == null ? 3 : sp.par, 1, 5, 'par')),
     s: xy(sp.s, 'start'), t, b,
     f: Array.isArray(sp.f) ? xy(sp.f, 'fuel') : 0, k: Array.isArray(sp.k) ? xy(sp.k, 'star shard') : 0,
   };
+  const by = cleanBy(sp.a); if (by) out.a = by; // older levels have no maker's name, and still load the same
+  return out;
 }
 function orbitMove(x, y, o, bodies) {
   const c = bodies[o[0]], dx = x - c.x, dy = y - c.y;

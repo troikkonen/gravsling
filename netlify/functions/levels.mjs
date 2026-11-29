@@ -54,7 +54,7 @@ export default async (req, context) => {
   for (let i = 0; i < 12; i++) {
     const code = newCode();
     const { modified } = await store.setJSON('l/' + code, { spec, sol, created, hidden: false },
-      { onlyIfNew: true, metadata: { name: spec.n, created, hidden: false } });
+      { onlyIfNew: true, metadata: { name: spec.n, by: spec.a || '', created, hidden: false } });
     if (modified) { await store.set('h/' + hash, code); return json({ code }, 201); }
   }
   return json({ error: 'The level library is busy. Try again in a moment.' }, 503);

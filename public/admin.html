@@ -48,7 +48,7 @@
     <p class="meta" id="visitNote"></p>
     <h2>Shared levels</h2>
     <p>Hide takes a level down for everyone. Rename changes the name players see. You can undo both.</p>
-    <input id="find" placeholder="Search by code or name">
+    <input id="find" placeholder="Search by code, name or maker">
     <div class="msg" id="msg"></div>
     <div id="items"></div>
   </section>
@@ -68,7 +68,7 @@ async function call(method, body, query) {
 function when(s) { const d = new Date(s); return isNaN(d) ? '' : d.toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }); }
 function draw() {
   const q = $('find').value.trim().toLowerCase(), box = $('items'); box.textContent = '';
-  const shown = ALL.filter(l => !q || l.code.toLowerCase().includes(q) || l.name.toLowerCase().includes(q));
+  const shown = ALL.filter(l => !q || l.code.toLowerCase().includes(q) || l.name.toLowerCase().includes(q) || (l.by || '').toLowerCase().includes(q));
   say('msg', ALL.length ? shown.length + ' of ' + ALL.length + ' levels' : 'No levels have been shared yet.');
   for (const l of shown) {
     const card = document.createElement('div'); card.className = 'lvl' + (l.hidden ? ' hidden' : '');
@@ -76,7 +76,7 @@ function draw() {
     const code = document.createElement('a'); code.className = 'code'; code.textContent = l.code; code.href = '/?c=' + l.code; code.target = '_blank'; code.rel = 'noopener';
     top.append(code); if (l.hidden) { const t = document.createElement('span'); t.className = 'tag'; t.textContent = 'Hidden'; top.append(t); }
     const name = document.createElement('div'); name.className = 'name'; name.textContent = l.name || '(no name)';
-    const meta = document.createElement('div'); meta.className = 'meta'; meta.textContent = when(l.created);
+    const meta = document.createElement('div'); meta.className = 'meta'; meta.textContent = (l.by ? 'by ' + l.by + ' · ' : '') + when(l.created);
     const acts = document.createElement('div'); acts.className = 'row'; acts.style.marginTop = '8px';
     const hide = document.createElement('button'); hide.textContent = l.hidden ? 'Show again' : 'Hide'; if (!l.hidden) hide.className = 'danger';
     hide.onclick = () => act(l, { action: l.hidden ? 'show' : 'hide' });

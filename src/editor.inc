@@ -13,13 +13,14 @@ function loadCustom(spec, meta) {
   if (document.body.classList.contains('editing')) { document.body.classList.remove('editing'); ED.ptrs.clear(); resize(); }
   S.custom = Object.assign({ spec }, meta); S.replay = null; S.replayNext = null; S.solHinted = false;
   LV = lv; customHud();
-  $('lvname').textContent = (meta.test ? 'Testing' : meta.code || 'Shared level') + ' · ' + spec.n;
+  const by = !meta.test && spec.a ? spec.a : '';
+  $('lvname').textContent = (meta.test ? 'Testing' : meta.code || 'Shared level') + ' · ' + spec.n + (by ? ' · by ' + by : '');
   restart(); clearTimeout(S.noteT);
-  toast(spec.n, 'var(--ink)', meta.test ? 'Beat it to share it' : meta.code ? 'Level ' + meta.code : 'Shared level');
+  toast(by ? spec.n + ', by ' + by : spec.n, 'var(--ink)', meta.test ? 'Beat it to share it' : meta.code ? 'Level ' + meta.code : 'Shared level', by ? 2800 : 0);
 }
 $('solBtn').onclick = () => {
   const c = S.custom; if (!c || !c.sol || S.replay) return;
-  hideSheets(); toast('Watch the maker’s winning shot', 'var(--thrust)');
+  hideSheets(); toast('Watch ' + (c.spec && c.spec.a ? c.spec.a + '’s' : 'the maker’s') + ' winning shot', 'var(--thrust)');
   if (S.mode === 'ready') { S.replay = c.sol; launch({ angle: c.sol.a, power: c.sol.p }); } else S.replayNext = c.sol;
   $('solBtn').hidden = true;
 };
@@ -261,7 +262,7 @@ function paintPar() { for (const b of $('shPar').children) b.classList.toggle('o
 $('shPar').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { shPar = +b.dataset.p; paintPar(); } });
 function showShare() {
   hideSheets();
-  $('shName').value = ED.spec.n || ''; shPar = clampN(S.launches || 3, 1, 5); paintPar();
+  $('shName').value = ED.spec.n || ''; $('shBy').value = ED.spec.a || store.get('by', ''); shPar = clampN(S.launches || 3, 1, 5); paintPar();
   $('shForm').hidden = false; $('shOut').hidden = true; $('shGetRow').hidden = false; $('shDoneRow').hidden = true;
   $('shMsg').classList.remove('err');
   $('shMsg').textContent = 'Anyone can type the code in to play it. Your winning shot is saved with it, so players can watch it if they get stuck.';
@@ -270,7 +271,8 @@ function showShare() {
 function shareReady() {
   // the saved win must belong to the level exactly as it is now
   const b = ED.beaten; if (!b || b.key !== edKey(edSpec())) return null;
-  const name = cleanName($('shName').value); ED.spec.n = name === 'Untitled level' ? '' : name; ED.spec.par = shPar; edSave();
+  const name = cleanName($('shName').value); ED.spec.n = name === 'Untitled level' ? '' : name; ED.spec.par = shPar;
+  const by = cleanBy($('shBy').value); if (by) ED.spec.a = by; else delete ED.spec.a; store.set('by', by); edSave();
   return { spec: cleanSpec(Object.assign({}, ED.spec, { n: name })), sol: b.sol };
 }
 async function copyText(t) { try { await navigator.clipboard.writeText(t); return true; } catch (e) { return false; } }
@@ -286,7 +288,7 @@ $('shGet').onclick = async () => {
     const res = await fetch(API, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(r) });
     let j = null; try { j = await res.json(); } catch (e) {}
     if (!res.ok || !j || !j.code) throw new Error((j && j.error) || 'The level library didn’t answer');
-    shLast = { code: j.code, name: r.spec.n };
+    shLast = { code: j.code, name: r.spec.n, by: r.spec.a || '' };
     const mine = store.get('mine', []).filter(m => m.code !== j.code); mine.unshift(shLast); store.set('mine', mine.slice(0, 30));
     $('shCode').textContent = j.code; $('shOut').hidden = false; $('shForm').hidden = true; $('shGetRow').hidden = true; $('shDoneRow').hidden = false;
     $('shMsg').textContent = 'Anyone can play it at ' + SITE.replace('https://', '') + ' with this code.';
@@ -299,7 +301,7 @@ $('shGet').onclick = async () => {
 };
 $('shShare').onclick = async () => {
   if (!shLast) return; const url = SITE + '/?c=' + shLast.code;
-  if (navigator.share) { try { await navigator.share({ title: 'Gravsling: ' + shLast.name, text: 'Can you beat my Gravsling level? Code ' + shLast.code, url }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
+  if (navigator.share) { try { await navigator.share({ title: 'Gravsling: ' + shLast.name + (shLast.by ? ' by ' + shLast.by : ''), text: 'Can you beat my Gravsling level? Code ' + shLast.code, url }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
   if (await copyText(url)) toast('Link copied', 'var(--win)'); else showCopyBox(url);
 };
 $('shCopy').onclick = async () => { if (shLast && await copyText(shLast.code)) toast('Code copied', 'var(--win)'); else if (shLast) showCopyBox(shLast.code); };

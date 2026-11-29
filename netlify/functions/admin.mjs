@@ -31,7 +31,7 @@ export default async (req) => {
     const out = await Promise.all(blobs.map(async b => {
       const m = await store.getMetadata(b.key);
       const md = (m && m.metadata) || {};
-      return { code: b.key.slice(2), name: md.name || '', created: md.created || '', hidden: !!md.hidden };
+      return { code: b.key.slice(2), name: md.name || '', by: md.by || '', created: md.created || '', hidden: !!md.hidden };
     }));
     out.sort((a, b) => (b.created || '').localeCompare(a.created || ''));
     return json({ levels: out });
@@ -47,8 +47,8 @@ export default async (req) => {
   else if (body.action === 'show') rec.hidden = false;
   else if (body.action === 'rename') rec.spec.n = cleanName(body.name);
   else return json({ error: 'Unknown action' }, 400);
-  await store.setJSON('l/' + code, rec, { metadata: { name: rec.spec.n, created: rec.created, hidden: !!rec.hidden } });
-  return json({ code, name: rec.spec.n, created: rec.created, hidden: !!rec.hidden });
+  await store.setJSON('l/' + code, rec, { metadata: { name: rec.spec.n, by: rec.spec.a || '', created: rec.created, hidden: !!rec.hidden } });
+  return json({ code, name: rec.spec.n, by: rec.spec.a || '', created: rec.created, hidden: !!rec.hidden });
 };
 
 export const config = {

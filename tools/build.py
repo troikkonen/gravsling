@@ -25,7 +25,7 @@ if SITE:
     open(os.path.join(SITE, 'public', 'index.html'), 'w').write(page)
     os.makedirs(os.path.join(SITE, 'netlify', 'shared'), exist_ok=True)
     names = ['WORLD', 'DT', 'MAX_FLIGHT', 'launchVel', 'stepProbe', 'touchesFuel', 'nudge', 'touchesPickup',
-             'LOOKS', 'MAX_BODIES', 'NAME_MAX', 'cleanName', 'cleanSpec', 'buildLevel', 'cleanSol', 'runShot']
+             'LOOKS', 'MAX_BODIES', 'NAME_MAX', 'cleanName', 'cleanBy', 'cleanSpec', 'buildLevel', 'cleanSol', 'runShot']
     mod = ('// Made by tools/build.py from the game\'s own code, so the server checks levels exactly the way the game plays them.\n'
            '// Do not edit by hand.\n' + core + '\n' + custom + '\nexport { ' + ', '.join(names) + ' };\n')
     open(os.path.join(SITE, 'netlify', 'shared', 'game.mjs'), 'w').write(mod)
