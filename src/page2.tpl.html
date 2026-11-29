@@ -138,6 +138,18 @@
   .tile .mini svg { width: 13px; height: 13px; }
   .tile.current { border-color: rgba(255,181,71,.6); }
   .tile[disabled] { opacity: .38; cursor: default; }
+  .dailytile { width: 100%; border-color: rgba(255,181,71,.55); background: linear-gradient(135deg, rgba(255,181,71,.16), rgba(111,211,255,.08)); padding: 12px; }
+  .dailytile .t { flex: 1; }
+  .dailytile .t small { color: var(--thrust); letter-spacing: .14em; text-transform: uppercase; }
+  .dailytile .t b { font: 700 16px var(--display); }
+  .dailytile .t span { font-size: 12px; color: var(--dim); }
+  .dailytile .side { flex: none; text-align: right; display: flex; flex-direction: column; align-items: flex-end; gap: 3px; }
+  .dailytile .side b { font: 700 13px var(--display); color: var(--thrust); }
+  .dailytile .side small { font-size: 11px; color: var(--dim); }
+  .streak { display: flex; align-items: center; justify-content: center; gap: 14px; padding: 10px; border-radius: 14px; background: rgba(255,181,71,.08); border: 1px solid rgba(255,181,71,.3); }
+  .streak b { font: 700 34px var(--display); color: var(--thrust); font-variant-numeric: tabular-nums; line-height: 1; }
+  .streak span { font-size: 14px; line-height: 1.35; }
+  .streak span small { display: block; color: var(--dim); font-size: 12px; }
   .world { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: baseline; gap: 10px; margin-top: 6px; }
   .world:first-child { margin-top: 0; }
   .world small { font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--dim); }
@@ -209,8 +221,8 @@
 
 <div class="hud bottom">
   <div class="stats">
-    <div class="chip"><small>Launches</small><strong id="launches">0<i> / par 2</i></strong></div>
-    <div class="chip"><small>Star shard</small><strong id="shard">–</strong></div>
+    <div class="chip"><small id="launchesL">Launches</small><strong id="launches">0<i> / par 2</i></strong></div>
+    <div class="chip"><small id="shardL">Star shard</small><strong id="shard">–</strong></div>
   </div>
   <button class="ib retry" id="retry" aria-label="Restart level" title="Restart level">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg>
@@ -257,9 +269,24 @@
   </div>
 </div>
 
+<div class="sheet" id="dailySheet" hidden>
+  <div class="card" role="dialog" aria-labelledby="dTitle">
+    <small class="wineyebrow" id="dTop">Daily #1</small>
+    <h2 id="dTitle">You reached the Moon</h2>
+    <div class="stars" id="dStars"></div>
+    <ul class="goals" id="dGoals"></ul>
+    <div class="streak"><b id="dStreak">1</b><span id="dStreakT">day streak</span></div>
+    <p class="muted" id="dMsg" aria-live="polite"></p>
+    <div class="row"><button class="btn go" id="dShare">Share my result</button></div>
+    <div class="row"><button class="btn" id="dAgain">Play it again</button><button class="btn" id="dLevels">Levels</button></div>
+    <p class="muted" id="dNext" style="text-align:center"></p>
+  </div>
+</div>
+
 <div class="sheet" id="levelSheet" hidden>
   <div class="card" role="dialog" aria-labelledby="levelTitle">
     <div class="world-head pin"><div><small>Gravsling</small><h2 id="levelTitle">Levels</h2></div><span class="total" id="totalStars">0 / 69</span></div>
+    <button class="tile dailytile" id="dailyBtn"><img id="dailyImg" src="assets/moon.webp" alt=""><span class="t"><small>Today’s challenge</small><b id="dailyName">Daily</b><span id="dailySub">One level a day, the same for everyone</span></span><span class="side"><b id="dailyState">Play</b><small id="dailyStreak"></small></span></button>
     <div class="grid" id="levelGrid"></div>
     <p class="muted">Beat a level to open the next one. Collect stars to open the next world.</p>
     <div class="row"><button class="btn go" id="makeBtn">Make a level</button><button class="btn go" id="codeBtn">Play a code</button></div>
@@ -286,7 +313,7 @@
 <div class="sheet" id="aboutSheet" hidden>
   <div class="card" role="dialog" aria-labelledby="aboutTitle">
     <h2 id="aboutTitle">Gravsling</h2>
-    <p>Fling the probe and let gravity do the steering. Four worlds, 30 levels, and a level editor so you can make your own and share it with a code.</p>
+    <p>Fling the probe and let gravity do the steering. Four worlds, 30 levels, a new daily challenge every day, and a level editor so you can make your own and share it with a code.</p>
     <a class="madeby" href="https://stooplight.com" target="_blank" rel="noopener"><small>Brought to you by</small><b>stooplight.com</b><span>Vibe coded with Claude</span></a>
     <details class="credits"><summary>Image credits</summary><p>Planet and Sun images: NASA imagery via the three.js examples, and maps from Planet Pixel Emporium. Ceres, Vesta and the moons of Jupiter, Saturn, Uranus and Neptune: NASA and USGS Astrogeology maps, Europa and Callisto maps by John van Vliet (CC BY 4.0), Saturn, Uranus and Neptune maps by Solar System Scope (CC BY 4.0), via the CosmoScout VR project. Saturn’s rings: Planet Pixel Emporium. The small asteroids are drawn from NASA Moon and Mercury imagery. Pluto (NASA) and Charon (USGS) maps via CosmoScout VR. The black hole and the far-off stars are drawn from NASA imagery of our Sun, and Kepler-16b is an artist’s impression made from Saturn’s map, since no photos of them exist up close.</p></details>
     <div class="row"><button class="btn go" id="aboutDone">Back to the game</button></div>
@@ -340,6 +367,7 @@
 /*CORE*/
 /*CUSTOM*/
 /*LEVELS*/
+/*DAILY*/
 
 // ---------- setup ----------
 const cv = document.getElementById('c'), ctx = cv.getContext('2d');
@@ -426,9 +454,9 @@ const S = {
   custom: null, shot: null, lastShot: null, steps: 0, replay: null,
 };
 function resetProbe() { S.probe = { x: LV.start.x, y: LV.start.y, vx: 0, vy: 0, t: 0 }; S.trail = []; S.mode = 'ready'; S.fuel = 0; }
-function restart() { S.launches = 0; S.shard = false; S.ghost = []; S.particles = []; S.rings = []; resetProbe(); updateHud(); hideSheets(); showHint(!!LV.tutorial); }
+function restart() { if (S.daily && !S.daily.scored) Object.assign(S.daily, { el: 0, on: false, done: false }); S.launches = 0; S.shard = false; S.ghost = []; S.particles = []; S.rings = []; resetProbe(); updateHud(); hideSheets(); showHint(!!LV.tutorial); }
 function loadLevel(i, announce) {
-  S.preview = false; S.custom = null; S.replay = null; customHud();
+  saveRun(); S.preview = false; S.custom = null; S.daily = null; S.replay = null; customHud(); dailyHud();
   levelIndex = Math.max(0, Math.min(LEVELS.length - 1, i)); LV = LEVELS[levelIndex]; store.set('last', LV.id);
   $('lvname').textContent = LV.id + ' · ' + LV.name;
   restart();
@@ -440,6 +468,7 @@ function loadLevel(i, announce) {
 }
 function updateHud() {
   $('launches').innerHTML = S.launches + '<i> / par ' + LV.par + '</i>';
+  if (S.daily) { dailyClock(); return; }
   $('shard').textContent = S.shard ? 'Got it' : '–';
   $('shard').style.color = S.shard ? 'var(--thrust)' : '';
 }
@@ -474,6 +503,7 @@ cv.addEventListener('pointerdown', e => {
   if (S.replay) return;
   if (S.mode === 'flying' && S.fuel === 1) { useFuel(e.clientX, e.clientY); return; }
   if (S.mode !== 'ready' || activePointer !== null) return;
+  if (S.daily && S.daily.done) return; // the run is over: its card has the next step
   activePointer = e.pointerId; cv.setPointerCapture(e.pointerId);
   S.aimFrom = { x: e.clientX, y: e.clientY }; S.aimTo = { x: e.clientX, y: e.clientY }; S.mode = 'aiming'; showHint(false); sfx.grab();
 });
@@ -491,13 +521,16 @@ cv.addEventListener('pointercancel', e => { if (S.mode === 'edit') edUp(e); else
 
 function launch(a) {
   // the flight keeps the gravity and throw it started with; a replay uses the maker's
-  const tn = S.replay ? { gravity: S.replay.g, power: S.replay.w } : { gravity: tune.gravity, power: tune.power };
+  // the daily challenge flies at the default gravity and throw, so it is the same puzzle on every phone
+  const tn = S.replay ? { gravity: S.replay.g, power: S.replay.w } : S.daily ? { gravity: 1, power: 1 } : { gravity: tune.gravity, power: tune.power };
   S.shot = tn; S.steps = 0; S.fuel = 0;
   S.lastShot = { a: a.angle, p: a.power, g: tn.gravity, w: tn.power, n: 0 };
   const v = launchVel(a.angle, a.power, tn);
   S.probe = { x: LV.start.x, y: LV.start.y, vx: v.vx, vy: v.vy, t: 0 };
   S.trail = [{ x: S.probe.x, y: S.probe.y }]; S.mode = 'flying';
-  if (!S.replay) S.launches++; updateHud(); sfx.launch(a.power); buzz(12);
+  if (!S.replay) S.launches++;
+  if (S.daily) { S.daily.on = true; saveRun(); }
+  updateHud(); sfx.launch(a.power); buzz(12);
   for (let i = 0; i < 18; i++) { const ang = a.angle + Math.PI + (Math.random() - 0.5) * 1.2, sp = 40 + Math.random() * 120 * a.power;
     S.particles.push({ x: S.probe.x, y: S.probe.y, vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp, life: 0.5 + Math.random() * 0.3, max: 0.8, c: 'thrust' }); }
 }
@@ -529,6 +562,7 @@ function endFlight(ev) {
     else toast('The replay missed. Try it yourself', 'var(--dim)');
     return;
   }
+  if (S.daily) { if (dailyEnd(ev)) return; }
   if (ev === 'win' && S.custom) {
     S.mode = 'won'; const tq = bodyNow(LV.target); S.rings.push({ x: tq.x, y: tq.y, t: 0 }, { x: tq.x, y: tq.y, t: -0.18 });
     burst(S.probe.x, S.probe.y, 40, 'orbit', 160); sfx.win(); buzz([20, 40, 70]);
@@ -631,7 +665,7 @@ function showWin() {
   $('next').textContent = S.custom ? 'Play another code' : !ok ? 'See your stars' : worldOf(LEVELS[ni]) !== worldOf(LV) ? 'On to World ' + worldOf(LEVELS[ni]) : 'Next level';
   $('winSheet').hidden = false; $('next').focus({ preventScroll: true });
 }
-function hideSheets() { for (const id of ['winSheet', 'tuneSheet', 'aboutSheet', 'levelSheet', 'addSheet', 'shareSheet', 'codeSheet']) $(id).hidden = true; }
+function hideSheets() { for (const id of ['winSheet', 'dailySheet', 'tuneSheet', 'aboutSheet', 'levelSheet', 'addSheet', 'shareSheet', 'codeSheet']) $(id).hidden = true; }
 
 // ---------- level select ----------
 // a world opens once you hold enough stars from the worlds before it; inside a world, beat a level to open the next
@@ -659,6 +693,7 @@ function showLevels() {
       `<img src="assets/${l.target.id}.webp" alt=""><span class="t"><small>${l.id}${open ? '' : ' · locked'}</small><b>${l.name}</b><span class="mini">${mini}</span></span></button>`;
   }).join('');
   $('totalStars').textContent = total + ' / ' + LEVELS.length * 3 + ' stars';
+  paintDailyTile();
   $('levelSheet').hidden = false;
   // scroll only the card (never the page) so the current level sits just under the pinned title
   const card = $('levelSheet').querySelector('.card'), pin = card.querySelector('.pin'), cur = $('levelGrid').querySelector('.tile.current');
@@ -726,8 +761,8 @@ function solHud() { const c = S.custom; $('solBtn').hidden = !(c && !c.test && c
 function loadCustom(spec, meta) {
   const lv = buildLevel(spec);
   if (document.body.classList.contains('editing')) { document.body.classList.remove('editing'); ED.ptrs.clear(); resize(); }
-  S.custom = Object.assign({ spec }, meta); S.replay = null; S.replayNext = null; S.solHinted = false;
-  LV = lv; customHud();
+  saveRun(); S.custom = Object.assign({ spec }, meta); S.daily = null; S.replay = null; S.replayNext = null; S.solHinted = false;
+  LV = lv; customHud(); dailyHud();
   const by = !meta.test && spec.a ? spec.a : '';
   $('lvname').textContent = (meta.test ? 'Testing · ' : meta.code ? meta.code + ' · ' : by ? '' : 'Shared level · ') + spec.n + (by ? ' · by ' + by : '');
   restart(); clearTimeout(S.noteT);
@@ -765,6 +800,7 @@ function openFromAddress() {
   try {
     const q = new URLSearchParams(location.search), h = location.hash;
     if (h.startsWith('#l=')) { openLink(h.slice(3)); return; }
+    if (h === '#daily' || q.has('daily')) { startDaily(); return; }
     // #party=win, #party=world or #party=finale shows that celebration without saving any stars (for checking it)
     const party = (h.match(/^#party=(win|world|finale)$/) || [])[1];
     if (party) { previewParty(party); return; }
@@ -799,6 +835,124 @@ $('codeBtn').onclick = () => showCode();
 $('codeGo').onclick = () => goCode();
 $('codeIn').addEventListener('keydown', e => { if (e.key === 'Enter') goCode(); });
 $('codeIn').addEventListener('input', () => { const v = $('codeIn').value.toUpperCase().replace(/[^A-Z0-9]/g, ''); if (v !== $('codeIn').value) $('codeIn').value = v; });
+
+// ---------- daily challenge ----------
+// One level a day from the DAILY list, picked by the date on the phone, so everyone gets the same one with no server.
+// The first run of the day is scored: up to 6 shots, a star for reaching the target, one for par and one for a fast finish.
+// The streak counts the days in a row you played, and is kept on this phone. Missing a day starts it over.
+const DAILY_SHOTS = 6, DAILY_EPOCH = Date.UTC(2026, 10, 29); // Daily #1 is 29 November 2026
+function dayNum(d) { d = d || new Date(); return Math.max(1, Math.round((Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) - DAILY_EPOCH) / 864e5) + 1); }
+function dailyEntry(n) { const e = DAILY[(n - 1) % DAILY.length]; return { spec: cleanSpec({ v: 1, n: e[0], par: e[1], s: e[2], t: e[3], b: e[4], f: 0, k: 0 }), fast: e[5] }; }
+function dailyData() { const d = store.get('daily', null) || {}; return { last: d.last || 0, streak: d.streak || 0, best: d.best || 0, res: d.res || {} }; }
+function streakNow(d) { return d.last >= dayNum() - 1 ? d.streak : 0; }
+const fmtT = s => { s = Math.max(0, Math.floor(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+const plural = (n, one, many) => n + ' ' + (n === 1 ? one : many);
+function dailyHud() {
+  const d = S.daily;
+  $('launchesL').textContent = d ? (d.scored ? 'Shots · ' + DAILY_SHOTS + ' max' : 'Shots') : 'Launches';
+  $('shardL').textContent = d ? 'Time' : 'Star shard';
+  $('retry').hidden = !!(d && d.scored);
+  if (d) { $('shard').style.color = ''; dailyClock(); }
+}
+function dailyClock() { const d = S.daily; if (!d) return; const t = fmtT(d.el); if ($('shard').textContent !== t) $('shard').textContent = t; }
+function saveRun() { const d = S.daily; if (d && d.scored && !d.done) store.set('dailyRun', { n: d.n, l: S.launches, el: Math.round(d.el * 10) / 10 }); }
+addEventListener('visibilitychange', () => { if (document.hidden) saveRun(); });
+addEventListener('pagehide', saveRun);
+function loadDaily(n, scored) {
+  saveRun(); const { spec, fast } = dailyEntry(n);
+  if (document.body.classList.contains('editing')) { document.body.classList.remove('editing'); ED.ptrs.clear(); resize(); }
+  S.preview = false; S.custom = null; S.replay = null; S.replayNext = null; customHud();
+  LV = buildLevel(spec); LV.id = 'daily';
+  S.daily = { n, fast, scored, el: 0, on: false, done: false };
+  $('lvname').textContent = 'Daily #' + n + ' · ' + spec.n;
+  restart(); clearTimeout(S.noteT);
+  // leaving the scored run and coming back the same day picks it up where it was
+  if (scored) { const r = store.get('dailyRun', null); if (r && r.n === n) { S.launches = r.l || 0; S.daily.el = r.el || 0; S.daily.on = S.launches > 0; } }
+  dailyHud(); updateHud();
+  const left = DAILY_SHOTS - S.launches;
+  toast(spec.n, 'var(--ink)', 'Daily #' + n + ' · ' + (scored ? plural(left, 'shot', 'shots') + (S.launches ? ' left' : '') : 'just for fun'), 2400);
+}
+function startDaily() {
+  const n = dayNum();
+  if (dailyData().res[n]) { loadDaily(n, false); showDaily(n); } else loadDaily(n, true);
+}
+// a flight in the daily ended; returns true when it took care of everything
+function dailyEnd(ev) {
+  const d = S.daily;
+  if (ev === 'win') {
+    S.mode = 'won'; d.done = true; const tq = bodyNow(LV.target);
+    S.rings.push({ x: tq.x, y: tq.y, t: 0 }, { x: tq.x, y: tq.y, t: -0.18 });
+    burst(S.probe.x, S.probe.y, 40, 'orbit', 160); buzz([20, 40, 70]);
+    if (d.scored) { const r = finishDaily(true); if (r.s === 3) { sfx.world(); confetti(130); setTimeout(() => { if (S.daily === d) confetti(90, true); }, 600); } else { sfx.win(); confetti(80); } }
+    else { sfx.win(); confetti(50); }
+    setTimeout(() => { if (S.daily === d) showDaily(d.n, !d.scored); }, d.scored ? 1300 : 1000);
+    return true;
+  }
+  if (d.scored && S.launches >= DAILY_SHOTS) {
+    d.done = true; finishDaily(false);
+    setTimeout(() => { if (S.daily === d) showDaily(d.n); }, 1500);
+  }
+  return false; // the usual crash or lost effects still play
+}
+function finishDaily(won) {
+  const d = S.daily, n = d.n, t = Math.round(d.el), st = dailyData();
+  const s = won ? 1 + (S.launches <= LV.par ? 1 : 0) + (t <= d.fast ? 1 : 0) : 0;
+  if (!st.res[n]) {
+    st.res[n] = { s, l: S.launches, t, w: won ? 1 : 0 };
+    st.streak = st.last === n - 1 ? st.streak + 1 : st.last === n ? st.streak : 1;
+    st.last = Math.max(st.last, n); st.best = Math.max(st.best, st.streak);
+    for (const k of Object.keys(st.res).map(Number).sort((a, b) => b - a).slice(60)) delete st.res[k];
+    store.set('daily', st);
+  }
+  store.set('dailyRun', null);
+  return st.res[n];
+}
+function showDaily(n, practice) {
+  const st = dailyData(), r = st.res[n]; if (!r) return;
+  const { spec, fast } = dailyEntry(n), name = buildLevel(spec).target.name, s = streakNow(st);
+  hideSheets(); S.dailyShown = n;
+  let day = ''; try { day = new Date().toLocaleDateString(undefined, { month: 'short', day: 'numeric' }); } catch (e) {}
+  $('dTop').textContent = 'Daily #' + n + (day ? ' · ' + day : '');
+  $('dTitle').textContent = r.w ? 'You reached ' + name : 'Out of shots';
+  $('dStars').innerHTML = [0, 1, 2].map(i => `<span class="${i < r.s ? 'on' : 'off'}" style="animation-delay:${0.2 + i * 0.28}s">${STAR}</span>`).join('');
+  for (let i = 0; i < r.s; i++) setTimeout(() => { if (!$('dailySheet').hidden) sfx.star(i); }, 200 + i * 280);
+  const li = (ok, t) => { const e = document.createElement('li'); if (ok) e.className = 'ok'; e.textContent = t; return e; };
+  const g = $('dGoals'); g.innerHTML = '';
+  g.append(li(r.w, r.w ? 'Reached ' + name : 'Reach ' + name + ' in ' + DAILY_SHOTS + ' shots'),
+    li(r.w && r.l <= spec.par, 'Par: ' + plural(spec.par, 'shot', 'shots') + ' or fewer (you took ' + r.l + ')'),
+    li(r.w && r.t <= fast, 'Fast: done in ' + fmtT(fast) + ' or less' + (r.w ? ' (you took ' + fmtT(r.t) + ')' : '')));
+  $('dStreak').textContent = s;
+  $('dStreakT').innerHTML = (s === 1 ? 'day' : 'days') + ' in a row<small>Best: ' + Math.max(st.best, s) + '</small>';
+  $('dMsg').textContent = practice ? 'Just for fun: ' + plural(S.launches, 'shot', 'shots') + ' in ' + fmtT(S.daily ? S.daily.el : 0) + '. Your score for today stays the same.' : '';
+  const now = new Date(), mid = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1), mins = Math.max(1, Math.ceil((mid - now) / 60000));
+  $('dNext').textContent = 'A new level in ' + (mins >= 60 ? Math.floor(mins / 60) + ' h ' : '') + (mins % 60) + ' min';
+  $('dailySheet').hidden = false; $('dShare').focus({ preventScroll: true });
+}
+function shareText(n) {
+  const st = dailyData(), r = st.res[n], s = streakNow(st);
+  const stars = '⭐'.repeat(r.s) + '☆'.repeat(3 - r.s);
+  const line = r.w ? plural(r.l, 'shot', 'shots') + ' · ' + fmtT(r.t) : 'Out of shots';
+  return 'Gravsling Daily #' + n + ' ' + stars + '\n' + line + (s > 1 ? ' · ' + s + '-day streak' : '') + '\n' + SITE + '/#daily';
+}
+$('dShare').onclick = async () => {
+  const n = S.dailyShown, t = shareText(n), m = $('dMsg');
+  if (navigator.share) { try { await navigator.share({ text: t }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
+  if (await copyText(t)) { m.textContent = 'Copied. Paste it into a text or a post.'; return; }
+  m.textContent = 'Copy this: '; const box = document.createElement('textarea'); box.className = 'copybox'; box.readOnly = true; box.rows = 3; box.value = t;
+  m.append(box); box.focus(); box.select();
+};
+$('dAgain').onclick = () => loadDaily(S.dailyShown || dayNum(), false);
+$('dLevels').onclick = () => showLevels();
+$('dailyBtn').onclick = () => startDaily();
+function paintDailyTile() {
+  const n = dayNum(), st = dailyData(), r = st.res[n], { spec } = dailyEntry(n), s = streakNow(st);
+  $('dailyName').textContent = spec.n;
+  $('dailyImg').src = 'assets/' + spec.t[0] + '.webp';
+  $('dailyBtn').querySelector('small').textContent = 'Today’s challenge · #' + n;
+  $('dailySub').textContent = r ? 'Played today. A new one tomorrow' : 'One level a day, the same for everyone';
+  $('dailyState').innerHTML = r ? '<span class="mini">' + [0, 1, 2].map(k => `<span class="${k < r.s ? 'on' : 'off'}">${STAR}</span>`).join('') + '</span>' : 'Play';
+  $('dailyStreak').textContent = s ? s + '-day streak' : '';
+}
 $('codeBack').onclick = () => { if (S.custom) hideSheets(); else showLevels(); };
 $('backEd').onclick = () => openEditor();
 
@@ -1054,6 +1208,7 @@ function update(dt) {
     if (S.mode === 'flying' && (!last || Math.hypot(S.probe.x - last.x, S.probe.y - last.y) > 3)) S.trail.push({ x: S.probe.x, y: S.probe.y });
     if (S.trail.length > 900) S.trail.shift();
   } else S.acc = 0;
+  if (S.daily && S.daily.on && !S.daily.done) { S.daily.el += dt; dailyClock(); }
   if (S.mode === 'result') { S.resultT += dt; if (S.resultT > 1.0) resetProbe(); }
   if (S.mode === 'ready' && S.replayNext) { const r = S.replayNext; S.replayNext = null; S.replay = r; launch({ angle: r.a, power: r.p }); }
   for (const p of S.particles) { p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= 0.97; p.vy *= 0.97; p.life -= dt; }

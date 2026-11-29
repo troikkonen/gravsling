@@ -144,6 +144,18 @@
   .tile .mini svg { width: 13px; height: 13px; }
   .tile.current { border-color: rgba(255,181,71,.6); }
   .tile[disabled] { opacity: .38; cursor: default; }
+  .dailytile { width: 100%; border-color: rgba(255,181,71,.55); background: linear-gradient(135deg, rgba(255,181,71,.16), rgba(111,211,255,.08)); padding: 12px; }
+  .dailytile .t { flex: 1; }
+  .dailytile .t small { color: var(--thrust); letter-spacing: .14em; text-transform: uppercase; }
+  .dailytile .t b { font: 700 16px var(--display); }
+  .dailytile .t span { font-size: 12px; color: var(--dim); }
+  .dailytile .side { flex: none; text-align: right; display: flex; flex-direction: column; align-items: flex-end; gap: 3px; }
+  .dailytile .side b { font: 700 13px var(--display); color: var(--thrust); }
+  .dailytile .side small { font-size: 11px; color: var(--dim); }
+  .streak { display: flex; align-items: center; justify-content: center; gap: 14px; padding: 10px; border-radius: 14px; background: rgba(255,181,71,.08); border: 1px solid rgba(255,181,71,.3); }
+  .streak b { font: 700 34px var(--display); color: var(--thrust); font-variant-numeric: tabular-nums; line-height: 1; }
+  .streak span { font-size: 14px; line-height: 1.35; }
+  .streak span small { display: block; color: var(--dim); font-size: 12px; }
   .world { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: baseline; gap: 10px; margin-top: 6px; }
   .world:first-child { margin-top: 0; }
   .world small { font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--dim); }
@@ -215,8 +227,8 @@
 
 <div class="hud bottom">
   <div class="stats">
-    <div class="chip"><small>Launches</small><strong id="launches">0<i> / par 2</i></strong></div>
-    <div class="chip"><small>Star shard</small><strong id="shard">–</strong></div>
+    <div class="chip"><small id="launchesL">Launches</small><strong id="launches">0<i> / par 2</i></strong></div>
+    <div class="chip"><small id="shardL">Star shard</small><strong id="shard">–</strong></div>
   </div>
   <button class="ib retry" id="retry" aria-label="Restart level" title="Restart level">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg>
@@ -263,9 +275,24 @@
   </div>
 </div>
 
+<div class="sheet" id="dailySheet" hidden>
+  <div class="card" role="dialog" aria-labelledby="dTitle">
+    <small class="wineyebrow" id="dTop">Daily #1</small>
+    <h2 id="dTitle">You reached the Moon</h2>
+    <div class="stars" id="dStars"></div>
+    <ul class="goals" id="dGoals"></ul>
+    <div class="streak"><b id="dStreak">1</b><span id="dStreakT">day streak</span></div>
+    <p class="muted" id="dMsg" aria-live="polite"></p>
+    <div class="row"><button class="btn go" id="dShare">Share my result</button></div>
+    <div class="row"><button class="btn" id="dAgain">Play it again</button><button class="btn" id="dLevels">Levels</button></div>
+    <p class="muted" id="dNext" style="text-align:center"></p>
+  </div>
+</div>
+
 <div class="sheet" id="levelSheet" hidden>
   <div class="card" role="dialog" aria-labelledby="levelTitle">
     <div class="world-head pin"><div><small>Gravsling</small><h2 id="levelTitle">Levels</h2></div><span class="total" id="totalStars">0 / 69</span></div>
+    <button class="tile dailytile" id="dailyBtn"><img id="dailyImg" src="assets/moon.webp" alt=""><span class="t"><small>Today’s challenge</small><b id="dailyName">Daily</b><span id="dailySub">One level a day, the same for everyone</span></span><span class="side"><b id="dailyState">Play</b><small id="dailyStreak"></small></span></button>
     <div class="grid" id="levelGrid"></div>
     <p class="muted">Beat a level to open the next one. Collect stars to open the next world.</p>
     <div class="row"><button class="btn go" id="makeBtn">Make a level</button><button class="btn go" id="codeBtn">Play a code</button></div>
@@ -292,7 +319,7 @@
 <div class="sheet" id="aboutSheet" hidden>
   <div class="card" role="dialog" aria-labelledby="aboutTitle">
     <h2 id="aboutTitle">Gravsling</h2>
-    <p>Fling the probe and let gravity do the steering. Four worlds, 30 levels, and a level editor so you can make your own and share it with a code.</p>
+    <p>Fling the probe and let gravity do the steering. Four worlds, 30 levels, a new daily challenge every day, and a level editor so you can make your own and share it with a code.</p>
     <a class="madeby" href="https://stooplight.com" target="_blank" rel="noopener"><small>Brought to you by</small><b>stooplight.com</b><span>Vibe coded with Claude</span></a>
     <details class="credits"><summary>Image credits</summary><p>Planet and Sun images: NASA imagery via the three.js examples, and maps from Planet Pixel Emporium. Ceres, Vesta and the moons of Jupiter, Saturn, Uranus and Neptune: NASA and USGS Astrogeology maps, Europa and Callisto maps by John van Vliet (CC BY 4.0), Saturn, Uranus and Neptune maps by Solar System Scope (CC BY 4.0), via the CosmoScout VR project. Saturn’s rings: Planet Pixel Emporium. The small asteroids are drawn from NASA Moon and Mercury imagery. Pluto (NASA) and Charon (USGS) maps via CosmoScout VR. The black hole and the far-off stars are drawn from NASA imagery of our Sun, and Kepler-16b is an artist’s impression made from Saturn’s map, since no photos of them exist up close.</p></details>
     <div class="row"><button class="btn go" id="aboutDone">Back to the game</button></div>
@@ -729,6 +756,412 @@ const LEVELS = [
     fact: 'At the center of our galaxy sits Sagittarius A*, a black hole about 4 million times heavier than the Sun. The star S2 swings past it at about 2.5 percent of the speed of light.' },
 ];
 /*LEVELS END*/
+/*DAILY START*/
+// Made by tools/daily.mjs. Do not edit by hand. Each entry: [name, par, start, target, bodies, seconds for the fast star].
+// Daily #1 is 29 November 2026; the list then repeats.
+const DAILY = [
+["Asteroid alley to Ariel",3,[441,931],["ariel",461,103,27,0],[["rock1",104,653,32,1,0],["rock2",211,301,30,1,0],["rock2",447,576,30,1,0],["rock3",73,567,26,1,0],["rock1",353,364,23,1,0],["rock3",201,697,23,1,0],["rock2",342,695,23,1,0],["neptune",533,446,68,1,0]],19],
+["Asteroid alley to Saturn",2,[338,933],["saturn",314,163,25,0],[["rock4",194,460,24,1,0],["rock2",510,425,24,1,0],["rock4",167,343,26,1,0],["rock4",500,312,26,1,0],["rock4",107,482,30,1,0],["kepler16b",321,506,46,1,0]],18],
+["Edge of the void to Europa",2,[397,913],["europa",506,215,27,0],[["blackhole",110,614,16,0.7,0],["rock2",486,344,16,1,0]],18],
+["Weave to Enceladus",2,[155,928],["enceladus",466,143,28,0],[["neptune",289,487,55,0.8,0],["earth",411,591,46,0.8,0]],19],
+["Double bend to Vesta",2,[189,936],["vesta",258,183,31,0],[["saturn",59,458,61,1.1,0],["kepler16b",248,635,58,1.1,0]],17],
+["Edge of the void to Ceres",2,[381,936],["ceres",369,165,21,0],[["blackhole",512,539,18,1.1,0],["rock1",341,686,26,1,0]],18],
+["Dodge the moon to Saturn",3,[170,919],["saturn",480,118,21,0],[["earth",48,442,72,0.9,0],["io",131,357,24,1,[0,-13]]],19],
+["Swing by Saturn to Ceres",2,[225,906],["ceres",326,196,19,0],[["saturn",522,560,93,0.8,0],["vesta",67,416,29,1.3,0]],18],
+["Past Uranus to the Moon",2,[399,913],["moon",296,166,21,0],[["uranus",208,499,78,1.1,0]],18],
+["Double bend to Earth",2,[210,936],["earth",186,129,21,0],[["mars",54,520,55,1.1,0],["pluto",475,529,48,1.3,0]],18],
+["Two-step to Kepler-16b",2,[186,940],["kepler16b",333,238,25,0],[["earth",91,399,54,0.9,0],["mars",110,654,50,0.9,0]],18],
+["Swing by Venus to Jupiter",2,[121,935],["jupiter",315,187,30,0],[["venus",331,682,65,1.1,0],["titan",446,283,33,0.8,0]],18],
+["Slingshot to a red dwarf",2,[326,937],["star_red",376,165,20,0],[["star_yellow",319,539,87,0.9,0]],18],
+["Through the rocks to Venus",2,[430,922],["venus",242,151,20,0],[["rock1",538,404,21,1,0],["rock2",338,719,18,1,0],["rock3",112,410,20,1,0],["rock1",253,332,21,1,0],["saturn",264,568,57,1,0]],18],
+["Two-step to the Moon",2,[144,908],["moon",93,218,30,0],[["venus",529,450,69,0.8,0],["kepler16b",383,674,62,1.2,0]],17],
+["Dark detour to the Sun",2,[406,928],["sun",289,145,29,0],[["blackhole",250,589,20,0.9,0],["rock3",191,469,25,1,0]],18],
+["Edge of the void to Io",2,[306,926],["io",235,234,21,0],[["blackhole",352,591,12,0.8,0],["rock3",239,504,25,1,0]],17],
+["Dark detour to Ganymede",2,[161,918],["ganymede",245,126,30,0],[["blackhole",350,612,17,1.1,0]],18],
+["Through the rocks to Neptune",3,[121,938],["neptune",421,109,22,0],[["rock3",353,329,19,1,0],["rock3",247,306,15,1,0],["rock4",466,401,18,1,0],["rock4",208,552,23,1,0],["rock2",495,532,15,1,0],["rock1",361,400,15,1,0]],20],
+["Past Saturn to a yellow star",2,[412,927],["star_yellow",408,158,30,0],[["saturn",162,565,99,1.3,0]],18],
+["Skim Saturn to Io",2,[143,923],["io",133,212,27,0],[["saturn",43,592,97,0.8,0]],17],
+["Slingshot to the Moon",3,[359,908],["moon",246,134,22,0],[["rock4",294,354,27,1,0],["rock4",398,550,34,1,0],["rock2",296,702,26,1,0],["rock2",89,314,29,1,0],["rock4",503,613,18,1,0],["rock3",104,434,31,1,0],["rock2",534,493,23,1,0],["neptune",215,428,48,1,0]],20],
+["Swing by the Sun to Titania",2,[433,938],["titania",377,146,31,0],[["sun",471,523,71,1.1,0]],18],
+["Skim Uranus to Pluto",2,[209,920],["pluto",396,224,26,0],[["uranus",337,583,69,1.1,0],["titania",177,502,27,1.3,0]],17],
+["Off to a red dwarf",2,[270,908],["star_red",488,111,24,0],[["blackhole",80,586,15,0.8,0]],19],
+["Rock dodge to Jupiter",3,[314,924],["jupiter",436,195,24,0],[["rock4",374,604,32,1,0],["rock4",365,698,20,1,0],["rock2",499,304,15,1,0],["rock3",122,309,19,1,0]],27],
+["Double bend to Uranus",2,[356,926],["uranus",88,153,32,0],[["neptune",522,554,67,1.3,0],["earth",328,531,66,0.9,0]],19],
+["Past Uranus to Vesta",2,[333,906],["vesta",413,219,19,0],[["uranus",124,557,80,1.2,0],["io",110,375,28,1.1,0]],17],
+["Skim Jupiter to a red dwarf",2,[302,924],["star_red",342,161,31,0],[["jupiter",128,693,69,1.2,0]],18],
+["Off to Titania",2,[133,937],["titania",296,187,22,0],[["blackhole",265,474,18,1,0]],17],
+["Around Neptune to Io",2,[352,935],["io",328,137,20,0],[["neptune",242,390,56,0.9,0]],18],
+["Slingshot to Mercury",2,[193,926],["mercury",355,203,20,0],[["blackhole",179,486,17,0.8,0],["rock1",184,607,15,1,0]],18],
+["Swing by Venus to the Sun",2,[246,921],["sun",378,198,29,0],[["venus",252,533,62,1.2,0],["titania",502,582,35,0.9,0]],17],
+["Off to Mercury",2,[405,902],["mercury",441,160,19,0],[["blackhole",247,640,13,1,0]],18],
+["Swing by Jupiter to Earth",2,[140,922],["earth",477,240,21,0],[["jupiter",126,468,98,1.1,0]],18],
+["Past Mercury to Miranda",2,[135,925],["miranda",152,122,30,0],[["mercury",136,424,94,1.1,0]],18],
+["Rock dodge to a yellow star",3,[204,907],["star_yellow",416,143,21,0],[["rock1",529,334,30,1,0],["rock1",281,371,26,1,0],["rock3",241,633,20,1,0],["rock2",442,467,19,1,0],["rock1",376,680,32,1,0],["jupiter",320,532,77,1,0]],21],
+["Skim Kepler-16b to Titania",2,[369,900],["titania",227,122,24,0],[["kepler16b",508,399,94,1.2,0]],18],
+["Dodge the moon to Jupiter",3,[148,931],["jupiter",431,188,20,0],[["saturn",189,584,73,1.1,0],["ganymede",218,443,21,1,[0,-13]]],18],
+["Moon in the way to Mercury",2,[366,935],["mercury",118,139,28,0],[["jupiter",76,507,68,1.1,0],["triton",115,381,25,1,[0,11]]],19],
+["Edge of the void to Titania",2,[399,927],["titania",297,104,27,0],[["blackhole",287,628,17,1,0]],19],
+["Edge of the void to Saturn",2,[365,913],["saturn",202,131,29,0],[["blackhole",508,519,12,0.9,0]],18],
+["Skim Pluto to Ceres",2,[236,906],["ceres",237,142,30,0],[["pluto",447,555,82,1.1,0]],18],
+["Moon in the way to Neptune",2,[146,939],["neptune",125,239,21,0],[["ceres",260,597,76,1.3,0],["vesta",264,725,18,1,[0,-9]]],17],
+["Around Jupiter to Miranda",3,[217,938],["miranda",509,121,30,0],[["jupiter",196,696,78,1.2,0]],20],
+["Two-step to Vesta",2,[232,932],["vesta",416,119,27,0],[["venus",329,524,61,0.9,0],["kepler16b",74,638,57,0.9,0]],19],
+["Double bend to Pluto",2,[295,930],["pluto",360,230,25,0],[["mars",546,467,64,1.2,0],["kepler16b",223,565,56,1.2,0]],17],
+["Around Uranus to Neptune",2,[441,917],["neptune",234,194,29,0],[["uranus",530,622,66,1.4,0],["ganymede",342,549,29,1.1,0]],18],
+["Around Venus to Miranda",3,[131,940],["miranda",231,184,19,0],[["venus",225,642,90,1.1,0]],18],
+["Skim Venus to Ceres",2,[322,918],["ceres",251,104,28,0],[["venus",322,588,96,0.8,0]],18],
+["Moon in the way to the Moon",2,[431,924],["moon",96,197,31,0],[["saturn",268,481,79,1.1,0],["moon",172,561,19,1,[0,9]]],18],
+["Two-step to Charon",2,[225,906],["charon",192,121,19,0],[["saturn",157,422,66,1.2,0],["kepler16b",148,596,61,0.9,0]],18],
+["Asteroid alley to Ceres",3,[164,910],["ceres",378,203,31,0],[["rock3",391,612,19,1,0],["rock3",239,459,16,1,0],["rock2",102,310,20,1,0],["rock4",228,559,32,1,0],["rock2",312,412,21,1,0],["pluto",69,604,48,1,0]],18],
+["Moon in the way to Venus",2,[367,920],["venus",335,181,32,0],[["pluto",451,567,64,0.9,0],["titan",370,462,22,1,[0,-12]]],18],
+["Weave to Ceres",2,[282,940],["ceres",407,158,24,0],[["pluto",456,504,67,1.1,0],["venus",201,593,46,0.9,0]],18],
+["Double bend to Io",2,[165,939],["io",360,198,29,0],[["uranus",66,546,47,1,0],["uranus",383,650,63,1.2,0]],18],
+["Double bend to Europa",2,[266,919],["europa",408,199,25,0],[["jupiter",285,430,49,0.9,0],["mercury",267,648,79,0.8,0]],18],
+["Off to Kepler-16b",2,[387,924],["kepler16b",202,208,26,0],[["blackhole",426,454,17,0.6,0],["rock3",304,640,22,1,0]],18],
+["Skim Jupiter to a red dwarf",2,[390,905],["star_red",415,161,21,0],[["jupiter",382,574,86,1,0],["titania",67,288,32,0.9,0]],18],
+["Dodge the moon to Europa",3,[431,918],["europa",156,160,22,0],[["mars",466,614,84,1.2,0],["ariel",521,487,25,1,[0,14]]],19],
+["Past a yellow star to Triton",2,[451,920],["triton",175,180,24,0],[["star_yellow",218,413,77,1,0]],18],
+["Weave to Miranda",2,[469,906],["miranda",290,127,21,0],[["earth",93,515,71,0.9,0],["jupiter",355,557,49,1.2,0]],18],
+["Run to Mercury",2,[372,919],["mercury",451,139,25,0],[["star_yellow",556,658,68,1.1,0],["rock1",446,426,19,1,0]],18],
+["Weave to the Sun",3,[169,927],["sun",138,103,26,0],[["jupiter",544,461,67,1,0],["mars",374,658,51,1.3,0]],19],
+["Two-step to Europa",2,[288,936],["europa",438,202,28,0],[["pluto",500,491,78,0.8,0],["uranus",268,589,61,1.2,0]],17],
+["Skim Mercury to a blue star",2,[444,936],["star_blue",365,238,27,0],[["mercury",156,649,96,0.9,0]],17],
+["Skim Neptune to Europa",2,[208,932],["europa",190,197,27,0],[["neptune",162,682,73,1.2,0]],18],
+["Weave to the Moon",2,[288,921],["moon",342,131,22,0],[["earth",178,557,61,0.8,0],["jupiter",559,692,48,1.3,0]],18],
+["Weave to the Sun",3,[334,907],["sun",111,167,18,0],[["neptune",414,438,53,0.8,0],["venus",446,658,46,1.2,0]],18],
+["Slingshot to a blue star",2,[305,939],["star_blue",440,105,24,0],[["blackhole",327,447,15,0.9,0],["rock1",191,339,20,1,0]],19],
+["Past Jupiter to Titania",3,[148,903],["titania",123,150,18,0],[["jupiter",483,622,82,1.1,0],["triton",416,456,38,1.1,0]],18],
+["Rock dodge to Uranus",3,[195,921],["uranus",334,141,31,0],[["rock3",271,557,25,1,0],["rock2",230,425,32,1,0],["rock4",102,315,24,1,0],["rock2",364,530,25,1,0],["rock3",363,650,27,1,0],["rock3",515,561,23,1,0],["rock2",435,397,29,1,0],["pluto",54,503,69,1,0]],20],
+["Rock dodge to a yellow star",3,[173,909],["star_yellow",372,222,26,0],[["rock1",139,341,20,1,0],["rock3",415,587,34,1,0],["rock1",291,491,21,1,0],["rock3",499,420,27,1,0],["rock2",271,606,19,1,0],["rock4",193,571,28,1,0],["rock1",140,642,29,1,0],["neptune",52,428,57,1,0]],20],
+["Two-step to Kepler-16b",2,[329,917],["kepler16b",493,158,30,0],[["saturn",429,420,68,1.2,0],["saturn",526,719,55,1.3,0]],18],
+["Weave to a blue star",2,[166,905],["star_blue",280,147,30,0],[["pluto",503,549,58,0.9,0],["kepler16b",160,581,70,1,0]],18],
+["Slingshot to Enceladus",2,[478,922],["enceladus",350,115,21,0],[["blackhole",78,463,15,0.9,0]],19],
+["Around Pluto to Venus",2,[269,907],["venus",372,237,27,0],[["pluto",306,692,95,1,0],["europa",188,381,30,1.2,0]],18],
+["Moon in the way to Jupiter",3,[443,935],["jupiter",210,145,20,0],[["mercury",384,599,65,1,0],["callisto",457,705,24,1,[0,10]]],19],
+["Run to a yellow star",2,[144,906],["star_yellow",274,211,21,0],[["blackhole",341,537,18,0.8,0]],17],
+["Run to Mimas",2,[424,904],["mimas",457,188,20,0],[["star_orange",408,541,96,0.9,0],["rock1",265,288,29,1,0]],17],
+["Past the Sun to Vesta",2,[284,916],["vesta",204,197,30,0],[["sun",161,535,53,1.1,0]],17],
+["Double bend to the Sun",2,[233,925],["sun",326,164,24,0],[["saturn",313,501,68,1,0],["kepler16b",465,716,74,0.8,0]],18],
+["Run to a yellow star",2,[216,910],["star_yellow",320,217,31,0],[["neptune",225,582,98,1.4,0]],17],
+["Edge of the void to Titania",2,[344,913],["titania",498,161,29,0],[["blackhole",116,558,17,0.8,0]],18],
+["Two-step to Saturn",2,[265,915],["saturn",488,127,30,0],[["saturn",52,377,79,1.1,0],["venus",243,574,68,1,0]],19],
+["Double bend to Miranda",2,[456,925],["miranda",477,129,30,0],[["mercury",459,379,48,0.9,0],["kepler16b",321,686,67,1.1,0]],18],
+["Past Jupiter to Jupiter",3,[260,926],["jupiter",114,113,31,0],[["jupiter",536,666,99,1.3,0]],19],
+["Dark detour to Jupiter",2,[162,914],["jupiter",409,101,21,0],[["blackhole",261,469,17,0.7,0]],19],
+["Around Ceres to Europa",2,[450,917],["europa",506,169,31,0],[["ceres",46,387,83,1.4,0],["titania",362,598,28,0.8,0]],18],
+["Dodge the moon to Saturn",2,[237,937],["saturn",460,172,30,0],[["kepler16b",291,495,68,1,0],["miranda",420,440,21,1,[0,-8]]],18],
+["Weave to the Sun",2,[326,902],["sun",113,188,26,0],[["mercury",256,504,74,0.9,0],["mercury",473,534,58,1,0]],18],
+["Dodge the moon to the Sun",3,[394,913],["sun",396,120,23,0],[["earth",493,529,68,1.1,0],["ganymede",370,454,21,1,[0,-11]]],19],
+["Dark detour to a red dwarf",3,[193,918],["star_red",338,116,19,0],[["blackhole",310,622,20,0.7,0],["rock3",484,467,26,1,0]],19],
+["Around Jupiter to Europa",2,[187,917],["europa",380,210,30,0],[["jupiter",455,541,94,1.4,0]],17],
+["Around a blue star to Saturn",2,[325,922],["saturn",357,220,19,0],[["star_blue",353,553,58,1.1,0],["rock4",401,308,23,1,0]],17],
+["Dark detour to Mars",2,[473,909],["mars",397,228,20,0],[["blackhole",168,617,18,0.8,0]],17],
+["Slingshot to Titan",3,[472,910],["titan",319,204,24,0],[["star_yellow",515,608,104,1,0]],18],
+["Skim a blue star to Europa",3,[134,909],["europa",93,132,28,0],[["star_blue",442,602,81,1.1,0],["rock2",103,390,17,1,0]],19],
+["Edge of the void to Pluto",2,[268,913],["pluto",293,207,19,0],[["blackhole",194,468,14,0.6,0],["rock1",63,433,26,1,0]],17],
+["Past the black hole to Mars",2,[434,928],["mars",402,199,24,0],[["blackhole",355,571,18,1,0]],17],
+["Run to an orange star",2,[417,913],["star_orange",158,157,20,0],[["star_yellow",83,504,86,1.1,0]],18],
+["Around a red dwarf to Earth",2,[394,915],["earth",292,147,26,0],[["star_red",417,416,55,1.1,0]],18],
+["Off to a yellow star",3,[467,938],["star_yellow",212,115,28,0],[["star_yellow",404,406,60,0.9,0],["rock3",262,397,25,1,0]],21],
+["Slingshot to a red dwarf",2,[242,910],["star_red",515,120,31,0],[["kepler16b",384,507,75,0.9,0],["moon",332,652,17,1,[0,-8]]],19],
+["Slingshot to a blue star",2,[197,925],["star_blue",125,219,29,0],[["mars",443,498,65,1.1,0],["enceladus",548,534,20,1,[0,10]]],17],
+["Swing by Saturn to Mercury",2,[162,936],["mercury",464,183,24,0],[["saturn",476,581,87,1.1,0],["ariel",113,612,38,1.2,0]],18],
+["Run to Uranus",2,[368,926],["uranus",261,134,30,0],[["star_yellow",412,654,59,1.1,0]],18],
+["Run to a red dwarf",2,[203,906],["star_red",353,225,25,0],[["blackhole",78,601,19,1,0],["rock1",301,656,23,1,0]],17],
+["Past Earth to Charon",2,[447,908],["charon",275,117,30,0],[["earth",55,669,94,1.2,0]],19],
+["Dodge the moon to Mars",2,[238,916],["mars",387,169,19,0],[["earth",278,440,78,1.3,0],["titania",153,379,21,1,[0,-14]]],18],
+["Swing by Mercury to the Sun",3,[219,907],["sun",179,142,21,0],[["mercury",453,514,95,1.3,0],["europa",277,550,31,1.1,0]],18],
+["Skim Uranus to the Moon",3,[431,914],["moon",342,195,22,0],[["uranus",304,601,80,1.2,0],["miranda",466,582,38,1.2,0]],17],
+["Off to a yellow star",3,[137,936],["star_yellow",307,190,18,0],[["star_orange",112,547,87,0.9,0],["rock1",152,339,16,1,0]],18],
+["Past Mars to Titan",2,[294,935],["titan",83,226,26,0],[["mars",457,387,70,1,0]],18],
+["Around a yellow star to Io",2,[169,907],["io",245,182,21,0],[["star_yellow",519,637,59,1,0]],18],
+["Two-step to a blue star",2,[300,918],["star_blue",91,168,21,0],[["saturn",307,466,56,1.1,0],["kepler16b",80,544,72,1.3,0]],18],
+["Moon in the way to Pluto",2,[140,933],["pluto",513,216,20,0],[["mercury",212,478,68,0.9,0],["europa",82,415,23,1,[0,-14]]],19],
+["Swing by Neptune to Uranus",2,[242,900],["uranus",470,108,20,0],[["neptune",397,389,74,1.2,0],["moon",125,396,32,0.8,0]],18],
+["Past Saturn to Venus",2,[416,918],["venus",212,190,30,0],[["saturn",520,433,80,0.8,0],["vesta",151,523,23,1.2,0]],18],
+["Slingshot to a red dwarf",2,[274,917],["star_red",121,116,20,0],[["earth",207,443,64,1.2,0],["io",171,314,22,1,[0,-10]]],18],
+["Around Jupiter to Titania",2,[248,933],["titania",450,157,23,0],[["jupiter",214,465,75,1.2,0],["ariel",464,304,29,1.2,0]],18],
+["Dodge the moon to Ceres",2,[390,934],["ceres",257,195,27,0],[["jupiter",368,511,75,1.3,0],["mimas",453,603,17,1,[0,-11]]],18],
+["Past Earth to Ariel",2,[156,911],["ariel",513,195,28,0],[["earth",439,667,58,1.1,0]],18],
+["Double bend to a red dwarf",2,[471,918],["star_red",135,192,21,0],[["mercury",92,547,65,1.2,0],["mars",421,541,62,1.2,0]],18],
+["Off to a red dwarf",2,[397,906],["star_red",242,151,21,0],[["pluto",250,505,67,1.3,0],["miranda",388,510,20,1,[0,-10]]],18],
+["Skim Earth to Ceres",3,[236,919],["ceres",136,105,25,0],[["earth",398,667,87,1.3,0],["mimas",319,437,30,1,0]],19],
+["Skim Saturn to a yellow star",2,[183,902],["star_yellow",104,158,25,0],[["saturn",364,548,72,1.1,0]],18],
+["Double bend to Venus",2,[124,905],["venus",471,219,22,0],[["pluto",244,477,70,0.8,0],["venus",557,560,74,1.2,0]],18],
+["Dodge the moon to Io",2,[312,940],["io",182,210,26,0],[["pluto",161,574,82,0.9,0],["callisto",154,414,21,1,[0,-12]]],18],
+["Asteroid alley to Pluto",3,[417,926],["pluto",155,146,30,0],[["rock2",289,395,31,1,0],["rock3",481,328,31,1,0],["rock1",524,452,16,1,0],["rock2",472,514,22,1,0],["mars",434,676,79,1,0]],19],
+["Weave to the Sun",2,[416,909],["sun",98,137,32,0],[["venus",285,379,75,1.2,0],["earth",84,717,56,1.3,0]],18],
+["Around a blue star to Ceres",2,[154,923],["ceres",381,234,29,0],[["star_blue",184,658,87,1,0]],18],
+["Two-step to Triton",3,[128,916],["triton",101,131,24,0],[["mercury",316,397,77,1.2,0],["jupiter",204,622,76,1.1,0]],18],
+["Two-step to Pluto",2,[263,940],["pluto",274,130,30,0],[["mars",276,536,55,1.3,0],["saturn",67,543,46,0.8,0]],18],
+["Slingshot to Jupiter",2,[408,927],["jupiter",443,236,24,0],[["star_red",479,610,82,1,0]],17],
+["Double bend to Triton",2,[318,921],["triton",81,231,20,0],[["kepler16b",338,430,57,1.1,0],["venus",79,691,73,1,0]],17],
+["Slingshot to an orange star",2,[157,925],["star_orange",518,126,23,0],[["ceres",228,636,58,0.9,0],["moon",471,308,23,1.3,0]],19],
+["Moon in the way to Earth",3,[275,910],["earth",190,104,18,0],[["venus",521,549,82,0.9,0],["titan",600,556,21,1,[0,-12]]],19],
+["Slingshot to Charon",2,[466,911],["charon",127,217,27,0],[["blackhole",499,625,18,0.9,0]],18],
+["Dodge the moon to Triton",2,[203,907],["triton",86,139,29,0],[["saturn",227,476,72,0.9,0],["miranda",92,474,23,1,[0,-10]]],18],
+["Past Earth to the Sun",2,[466,934],["sun",197,149,24,0],[["earth",58,474,58,0.9,0],["vesta",91,336,29,1.1,0]],19],
+["Run to a red dwarf",2,[451,920],["star_red",193,141,25,0],[["blackhole",127,563,14,0.7,0]],19],
+["Off to a yellow star",2,[192,938],["star_yellow",160,121,31,0],[["neptune",163,446,83,1.2,0],["callisto",188,287,34,1.3,0]],18],
+["Swing by Ceres to Neptune",2,[418,923],["neptune",341,108,28,0],[["ceres",432,633,69,0.8,0],["titan",530,288,27,1.4,0]],19],
+["Rock dodge to Io",3,[478,937],["io",189,230,22,0],[["rock3",448,328,17,1,0],["rock1",135,634,28,1,0],["rock3",233,515,24,1,0],["rock1",476,607,14,1,0],["rock4",310,440,22,1,0],["rock1",366,317,16,1,0],["rock4",160,472,14,1,0],["mercury",345,550,55,1,0]],19],
+["Slingshot to Kepler-16b",2,[259,925],["kepler16b",436,200,28,0],[["uranus",285,696,64,1.3,0]],18],
+["Around Saturn to Venus",2,[381,906],["venus",266,105,22,0],[["saturn",58,569,86,0.8,0],["titan",75,352,36,1.2,0]],19],
+["Two-step to the Sun",2,[315,933],["sun",130,150,28,0],[["ceres",61,444,75,1.2,0],["earth",229,562,62,1.1,0]],18],
+["Dark detour to Charon",2,[198,937],["charon",191,153,20,0],[["blackhole",104,589,13,0.6,0],["rock2",425,417,18,1,0]],18],
+["Run to Jupiter",2,[337,907],["jupiter",356,149,31,0],[["star_red",543,485,84,0.8,0]],18],
+["Two-step to Mars",2,[251,907],["mars",355,161,32,0],[["mercury",71,528,64,1.3,0],["ceres",269,662,77,1.3,0]],18],
+["Past Venus to Charon",2,[395,904],["charon",312,205,28,0],[["venus",63,478,81,1.1,0]],17],
+["Off to Titania",2,[452,934],["titania",354,207,24,0],[["star_red",216,559,73,1,0],["rock1",505,336,30,1,0]],18],
+["Double bend to Vesta",2,[173,924],["vesta",341,222,24,0],[["neptune",105,539,63,1,0],["venus",339,591,71,0.9,0]],17],
+["Edge of the void to Uranus",2,[349,920],["uranus",398,161,26,0],[["blackhole",274,603,14,1,0]],18],
+["Past Uranus to Venus",2,[455,911],["venus",398,223,29,0],[["uranus",556,591,79,0.9,0]],17],
+["Swing by Pluto to Ceres",2,[186,936],["ceres",443,103,31,0],[["pluto",456,393,98,1.1,0],["io",104,320,29,1.1,0]],19],
+["Two-step to Pluto",2,[164,908],["pluto",398,233,18,0],[["kepler16b",427,460,70,1.3,0],["earth",230,575,59,0.9,0]],17],
+["Skim Pluto to Titania",2,[300,914],["titania",319,108,29,0],[["pluto",49,549,84,1.1,0],["charon",214,317,22,1.1,0]],18],
+["Rock dodge to an orange star",3,[317,936],["star_orange",207,131,27,0],[["rock2",539,351,32,1,0],["rock3",112,335,20,1,0],["rock1",63,517,29,1,0],["rock4",338,542,22,1,0],["rock2",217,597,27,1,0],["pluto",434,671,74,1,0]],19],
+["Moon in the way to Pluto",2,[339,930],["pluto",339,197,23,0],[["ceres",486,587,57,1.2,0],["triton",534,492,19,1,[0,-9]]],18],
+["Weave to Miranda",2,[429,934],["miranda",425,224,18,0],[["mercury",521,463,78,0.8,0],["earth",109,709,54,0.8,0]],17],
+["Rock dodge to a red dwarf",3,[291,906],["star_red",400,233,23,0],[["rock3",327,700,19,1,0],["rock4",277,521,15,1,0],["rock4",132,376,32,1,0],["rock2",85,702,25,1,0],["rock3",539,575,32,1,0],["rock3",209,561,26,1,0],["uranus",420,400,74,1,0]],17],
+["Slingshot to an orange star",3,[201,918],["star_orange",405,104,27,0],[["mercury",431,642,87,1.3,0],["mimas",360,470,30,0.8,0]],19],
+["Past Kepler-16b to Ariel",2,[147,918],["ariel",239,239,23,0],[["kepler16b",259,426,97,1,0],["mimas",96,566,24,0.9,0]],17],
+["Dark detour to a red dwarf",2,[429,935],["star_red",289,102,22,0],[["blackhole",411,526,20,0.8,0]],19],
+["Swing by Saturn to Venus",2,[385,935],["venus",251,174,23,0],[["saturn",456,592,58,1,0]],18],
+["Rock dodge to Charon",3,[427,901],["charon",499,219,19,0],[["rock4",321,526,30,1,0],["rock2",71,366,22,1,0],["rock2",66,565,28,1,0],["rock1",505,346,18,1,0],["rock4",129,653,21,1,0],["earth",420,644,51,1,0]],17],
+["Dodge the moon to Earth",2,[221,904],["earth",357,108,21,0],[["uranus",510,502,58,1,0],["titania",482,628,25,1,[0,8]]],19],
+["Skim an orange star to Vesta",2,[404,938],["vesta",214,151,29,0],[["star_orange",470,570,80,1.1,0],["rock1",422,339,22,1,0]],18],
+["Two-step to Ceres",2,[153,918],["ceres",203,126,30,0],[["kepler16b",143,489,72,1.1,0],["mars",306,633,58,1,0]],18],
+["Two-step to Europa",2,[388,926],["europa",464,170,28,0],[["neptune",421,421,51,1,0],["venus",472,697,64,1.2,0]],18],
+["Run to Jupiter",2,[401,910],["jupiter",170,219,19,0],[["blackhole",348,472,15,0.7,0],["rock4",257,569,22,1,0]],17],
+["Run to a blue star",2,[267,924],["star_blue",151,215,25,0],[["star_yellow",223,450,80,1.2,0],["rock2",468,426,29,1,0]],17],
+["Dark detour to Uranus",2,[202,935],["uranus",336,140,19,0],[["blackhole",200,572,17,1,0]],18],
+["Through the rocks to Saturn",3,[312,929],["saturn",318,225,20,0],[["rock2",95,379,31,1,0],["rock3",382,560,33,1,0],["rock2",241,561,20,1,0],["rock4",113,646,31,1,0],["rock3",290,352,20,1,0],["rock1",444,714,27,1,0],["saturn",551,482,75,1,0]],17],
+["Two-step to Neptune",2,[371,903],["neptune",233,192,23,0],[["pluto",266,483,74,0.9,0],["mercury",445,632,77,1.1,0]],18],
+["Swing by Venus to Earth",2,[227,931],["earth",404,194,31,0],[["venus",319,551,72,0.9,0]],18],
+["Past Pluto to a yellow star",2,[176,925],["star_yellow",126,124,28,0],[["pluto",78,664,69,1.2,0],["moon",388,452,35,1.1,0]],18],
+["Run to an orange star",3,[354,922],["star_orange",215,190,19,0],[["rock3",246,309,18,1,0],["rock3",151,344,15,1,0],["rock1",169,571,34,1,0],["rock1",70,696,16,1,0],["rock4",331,491,25,1,0]],18],
+["Past Neptune to the Moon",3,[431,909],["moon",304,158,24,0],[["neptune",318,624,84,1.1,0],["vesta",351,288,39,1.3,0]],18],
+["Skim the Sun to the Sun",2,[183,910],["sun",215,201,29,0],[["sun",553,588,95,1.1,0],["rock1",207,406,18,1,0]],18],
+["Around the Sun to the Sun",2,[463,924],["sun",210,157,19,0],[["sun",154,559,68,0.9,0]],19],
+["Swing by Venus to Saturn",2,[464,905],["saturn",82,196,30,0],[["venus",542,467,83,0.9,0],["callisto",434,596,36,1.1,0]],19],
+["Swing by Pluto to Neptune",2,[282,926],["neptune",363,154,24,0],[["pluto",122,609,83,0.9,0],["moon",461,322,23,1.3,0]],18],
+["Run to Uranus",2,[401,935],["uranus",409,234,29,0],[["blackhole",477,579,15,0.8,0]],17],
+["Around Saturn to Kepler-16b",3,[133,906],["kepler16b",105,139,21,0],[["saturn",373,678,80,1.3,0]],18],
+["Slingshot to Kepler-16b",3,[325,936],["kepler16b",369,159,22,0],[["neptune",482,586,78,1,0],["callisto",503,451,21,1,[0,11]]],18],
+["Weave to a red dwarf",3,[137,928],["star_red",471,126,18,0],[["ceres",355,508,72,1.1,0],["mercury",194,552,54,1,0]],19],
+["Past the black hole to Venus",3,[203,901],["venus",266,111,21,0],[["blackhole",358,632,16,0.7,0],["rock2",349,427,19,1,0]],19],
+["Asteroid alley to Io",2,[330,906],["io",387,148,22,0],[["rock2",158,704,15,1,0],["rock2",497,683,32,1,0],["rock3",255,364,25,1,0],["rock1",501,410,27,1,0],["mercury",138,516,69,1,0]],18],
+["Two-step to Titania",2,[307,927],["titania",184,231,20,0],[["jupiter",488,470,45,1,0],["uranus",400,606,50,0.8,0]],18],
+["Two-step to Earth",3,[417,906],["earth",319,128,22,0],[["jupiter",245,524,80,0.9,0],["pluto",78,697,68,1.3,0]],18],
+["Skim a red dwarf to Mercury",2,[470,915],["mercury",339,130,31,0],[["star_red",72,593,62,0.9,0],["rock3",390,447,17,1,0]],19],
+["Skim Ceres to Enceladus",2,[347,912],["enceladus",275,223,20,0],[["ceres",366,407,60,1.3,0]],17],
+["Skim Kepler-16b to Europa",3,[126,925],["europa",470,223,18,0],[["kepler16b",132,683,100,0.9,0],["callisto",446,479,36,0.9,0]],18],
+["Dodge the moon to Europa",2,[452,939],["europa",457,161,24,0],[["venus",87,482,84,1.1,0],["europa",0,473,18,1,[0,-11]]],18],
+["Around Neptune to Callisto",3,[475,904],["callisto",504,193,20,0],[["neptune",499,629,81,1.3,0],["io",265,637,23,0.9,0]],17],
+["Run to an orange star",2,[152,919],["star_orange",351,228,19,0],[["venus",308,585,58,1.1,0]],18],
+["Around Ceres to a red dwarf",2,[169,923],["star_red",431,142,29,0],[["ceres",124,614,71,1.3,0]],19],
+["Skim a yellow star to Saturn",2,[280,934],["saturn",436,165,25,0],[["star_yellow",193,576,51,1.1,0]],18],
+["Off to Callisto",2,[459,934],["callisto",463,133,27,0],[["star_orange",388,527,81,1,0],["rock4",78,402,17,1,0]],18],
+["Double bend to Mercury",2,[419,924],["mercury",83,186,25,0],[["earth",352,377,68,1,0],["mercury",497,667,75,0.9,0]],19],
+["Moon in the way to Europa",2,[427,939],["europa",182,200,30,0],[["mars",556,503,84,1.2,0],["titania",454,607,21,1,[0,9]]],18],
+["Swing by Earth to Titan",3,[216,929],["titan",232,236,20,0],[["earth",131,642,100,1.3,0],["ariel",396,477,30,1.2,0]],17],
+["Asteroid alley to the Moon",3,[232,917],["moon",162,194,23,0],[["rock1",214,657,27,1,0],["rock3",318,498,15,1,0],["rock2",439,396,31,1,0],["rock2",524,594,31,1,0],["rock2",123,415,19,1,0],["rock2",276,600,21,1,0],["venus",121,550,49,1,0]],22],
+["Slingshot to the Sun",2,[421,923],["sun",127,162,30,0],[["blackhole",318,444,15,1,0],["rock3",82,547,26,1,0]],18],
+["Past Mercury to the Moon",2,[380,900],["moon",500,188,30,0],[["mercury",161,516,82,0.9,0]],18],
+["Two-step to Venus",2,[279,902],["venus",247,162,22,0],[["saturn",150,385,73,0.9,0],["earth",374,660,77,1.1,0]],17],
+["Around the Sun to Neptune",2,[396,909],["neptune",119,236,24,0],[["sun",200,533,90,1.1,0],["rock3",396,437,29,1,0]],17],
+["Moon in the way to Titan",2,[295,902],["titan",421,174,30,0],[["pluto",41,517,56,1.1,0],["titan",0,473,25,1,[0,9]]],18],
+["Past Saturn to the Sun",2,[311,939],["sun",492,153,27,0],[["saturn",244,424,85,1.1,0]],18],
+["Skim Uranus to Europa",2,[274,918],["europa",360,237,24,0],[["uranus",308,485,84,1.1,0],["vesta",509,372,34,1.1,0]],17],
+["Off to Kepler-16b",2,[148,940],["kepler16b",315,138,23,0],[["jupiter",263,581,83,0.9,0]],19],
+["Past an orange star to Titan",3,[358,917],["titan",471,169,21,0],[["star_orange",334,654,72,1.2,0]],18],
+["Past the Sun to Ariel",3,[170,921],["ariel",480,152,26,0],[["sun",40,559,93,1,0]],19],
+["Around Mars to the Sun",3,[458,930],["sun",98,134,19,0],[["mars",543,565,99,1.2,0]],20],
+["Around Ceres to a blue star",2,[184,902],["star_blue",289,168,26,0],[["ceres",500,597,78,0.9,0]],18],
+["Off to Callisto",3,[131,916],["callisto",240,144,32,0],[["rock1",61,436,18,1,0],["rock4",360,623,29,1,0],["rock3",143,392,32,1,0],["rock2",364,467,17,1,0],["rock3",180,513,16,1,0]],18],
+["Edge of the void to Ganymede",2,[327,924],["ganymede",199,205,25,0],[["blackhole",225,600,19,0.8,0],["rock4",376,600,15,1,0]],17],
+["Skim a yellow star to Charon",2,[353,930],["charon",138,199,20,0],[["star_yellow",232,491,55,1.1,0],["rock3",533,309,19,1,0]],18],
+["Around Pluto to a red dwarf",2,[194,900],["star_red",385,139,23,0],[["pluto",263,550,90,1.1,0]],18],
+["Slingshot to Ganymede",2,[198,901],["ganymede",366,208,29,0],[["star_orange",411,592,77,1.1,0],["rock2",528,432,23,1,0]],17],
+["Slingshot to a yellow star",2,[168,908],["star_yellow",376,114,22,0],[["pluto",339,518,69,0.9,0],["callisto",369,380,16,1,[0,10]]],19],
+["Rock dodge to Titania",3,[135,918],["titania",319,109,27,0],[["rock1",365,593,23,1,0],["rock2",510,659,15,1,0],["rock1",179,670,26,1,0],["rock1",163,512,31,1,0]],24],
+["Slingshot to a blue star",2,[393,924],["star_blue",443,238,24,0],[["blackhole",102,583,17,0.9,0],["rock4",145,503,20,1,0]],17],
+["Double bend to Jupiter",2,[249,930],["jupiter",455,147,25,0],[["jupiter",559,499,45,0.8,0],["mercury",477,681,55,0.8,0]],19],
+["Two-step to Earth",2,[284,914],["earth",171,199,26,0],[["mercury",301,415,79,0.9,0],["saturn",532,714,77,0.8,0]],17],
+["Rock dodge to a yellow star",3,[447,925],["star_yellow",285,151,20,0],[["rock1",358,505,30,1,0],["rock2",521,646,25,1,0],["rock4",157,708,19,1,0],["rock3",535,387,34,1,0],["rock2",428,373,22,1,0],["rock1",96,319,27,1,0],["pluto",131,521,75,1,0]],19],
+["Moon in the way to Neptune",2,[386,918],["neptune",309,151,22,0],[["earth",262,609,68,1,0],["miranda",379,524,23,1,[0,-9]]],18],
+["Run to an orange star",3,[262,916],["star_orange",432,135,21,0],[["saturn",528,362,67,1.3,0],["ceres",529,704,64,1.2,0]],18],
+["Through the rocks to Ceres",3,[426,921],["ceres",230,102,21,0],[["rock1",86,396,14,1,0],["rock1",312,527,25,1,0],["rock1",527,676,24,1,0],["rock4",499,504,26,1,0],["rock3",380,392,22,1,0]],21],
+["Run to Charon",2,[325,918],["charon",372,227,19,0],[["blackhole",537,585,16,1.1,0]],17],
+["Around Mars to Neptune",2,[257,905],["neptune",303,111,28,0],[["mars",543,637,99,0.9,0],["io",165,546,38,0.9,0]],18],
+["Skim Venus to Ganymede",2,[157,903],["ganymede",256,186,21,0],[["venus",451,678,56,1.1,0],["titania",438,333,35,1,0]],18],
+["Moon in the way to Jupiter",2,[130,908],["jupiter",142,215,27,0],[["venus",506,600,73,1.1,0],["callisto",584,689,26,1,[0,10]]],17],
+["Off to Jupiter",2,[381,902],["jupiter",405,127,25,0],[["star_yellow",245,484,58,1,0],["rock4",496,348,17,1,0]],18],
+["Asteroid alley to Mars",3,[452,907],["mars",205,229,25,0],[["rock2",123,372,17,1,0],["rock1",454,590,21,1,0],["rock2",196,632,30,1,0],["rock4",209,386,27,1,0],["rock1",80,705,21,1,0],["earth",343,678,49,1,0]],18],
+["Edge of the void to Neptune",2,[387,916],["neptune",247,128,31,0],[["blackhole",192,537,19,1,0],["rock2",332,444,15,1,0]],18],
+["Slingshot to the Moon",3,[188,921],["moon",228,143,22,0],[["rock2",352,530,26,1,0],["rock1",499,680,29,1,0],["rock4",237,361,29,1,0],["rock2",113,622,30,1,0],["rock4",150,710,15,1,0],["rock1",410,620,22,1,0],["mercury",75,478,61,1,0]],22],
+["Slingshot to Enceladus",2,[405,933],["enceladus",203,142,21,0],[["jupiter",121,668,77,1,0],["enceladus",276,352,38,1.4,0]],18],
+["Swing by Venus to Titan",2,[389,920],["titan",259,151,19,0],[["venus",60,554,60,0.9,0],["titania",67,302,28,1,0]],18],
+["Around Pluto to Pluto",2,[454,936],["pluto",415,135,28,0],[["pluto",300,500,87,0.8,0],["io",437,430,23,0.9,0]],18],
+["Swing by Earth to Venus",3,[447,923],["venus",340,212,19,0],[["earth",520,463,68,1.1,0],["titan",413,600,40,1.3,0]],17],
+["Double bend to the Sun",2,[179,922],["sun",223,180,31,0],[["earth",446,463,76,0.9,0],["venus",116,558,59,1.2,0]],17],
+["Past Saturn to Mercury",2,[423,905],["mercury",446,117,22,0],[["saturn",405,580,78,0.9,0],["miranda",146,429,26,0.9,0]],18],
+["Double bend to a blue star",3,[465,930],["star_blue",111,137,25,0],[["mars",535,367,69,0.9,0],["venus",555,691,46,1,0]],19],
+["Through the rocks to Mercury",3,[124,916],["mercury",158,168,30,0],[["rock2",386,459,21,1,0],["rock4",204,678,23,1,0],["rock3",439,566,29,1,0],["rock2",221,385,27,1,0],["rock1",100,445,29,1,0],["rock1",134,625,26,1,0],["pluto",520,447,73,1,0]],28],
+["Off to a yellow star",2,[414,922],["star_yellow",350,168,30,0],[["star_orange",403,633,99,0.8,0]],18],
+["Two-step to Callisto",2,[396,916],["callisto",469,228,29,0],[["saturn",135,364,61,1.1,0],["kepler16b",144,665,55,1.1,0]],17],
+["Double bend to Triton",2,[307,923],["triton",208,214,19,0],[["neptune",177,468,46,1,0],["uranus",418,537,68,1.1,0]],17],
+["Run to the Sun",2,[243,923],["sun",484,111,21,0],[["blackhole",376,570,13,1.1,0]],19],
+["Two-step to Venus",2,[140,919],["venus",267,127,20,0],[["earth",530,362,69,0.8,0],["kepler16b",353,525,62,1.1,0]],18],
+["Slingshot to a blue star",2,[255,914],["star_blue",307,211,25,0],[["saturn",450,472,65,1.2,0]],17],
+["Around a yellow star to Io",2,[195,916],["io",195,238,25,0],[["star_yellow",433,623,99,1.1,0]],17],
+["Slingshot to a red dwarf",2,[411,923],["star_red",258,208,32,0],[["star_orange",344,635,92,0.9,0],["rock2",274,480,17,1,0]],18],
+["Skim the Sun to the Moon",2,[327,917],["moon",411,211,26,0],[["sun",99,482,83,0.9,0]],17],
+["Double bend to Saturn",2,[313,910],["saturn",158,212,25,0],[["saturn",75,394,79,1.2,0],["venus",71,603,68,0.9,0]],17],
+["Around Mars to Ariel",2,[421,932],["ariel",371,145,32,0],[["mars",138,492,55,1.1,0],["mimas",92,359,36,0.9,0]],18],
+["Weave to a blue star",2,[348,932],["star_blue",205,199,27,0],[["earth",251,377,77,0.9,0],["jupiter",328,669,51,1.1,0]],18],
+["Run to a red dwarf",2,[238,938],["star_red",233,154,24,0],[["star_red",376,515,60,1.2,0]],18],
+["Past Earth to Triton",3,[297,933],["triton",355,221,21,0],[["earth",458,590,97,1.3,0],["vesta",291,384,32,0.8,0]],17],
+["Off to a yellow star",2,[358,939],["star_yellow",363,234,29,0],[["kepler16b",468,569,72,1,0],["charon",434,710,24,1,[0,-10]]],17],
+["Off to Kepler-16b",2,[201,914],["kepler16b",259,139,31,0],[["kepler16b",409,417,89,0.9,0],["ganymede",243,540,26,0.9,0]],18],
+["Around Kepler-16b to Neptune",2,[234,921],["neptune",243,109,21,0],[["kepler16b",269,479,70,1.2,0]],18],
+["Run to an orange star",3,[144,910],["star_orange",345,168,23,0],[["rock3",534,657,31,1,0],["rock3",95,587,31,1,0],["rock4",105,491,21,1,0],["rock1",387,462,25,1,0],["rock4",420,679,24,1,0],["rock4",414,600,23,1,0],["earth",276,528,68,1,0]],18],
+["Past the black hole to Venus",2,[189,935],["venus",487,177,19,0],[["blackhole",367,538,14,1,0],["rock2",268,346,23,1,0]],18],
+["Swing by Kepler-16b to Earth",2,[282,906],["earth",434,120,25,0],[["kepler16b",477,438,68,1.4,0],["mimas",114,335,31,1.4,0]],18],
+["Around a blue star to Mimas",3,[402,905],["mimas",274,129,19,0],[["star_blue",542,665,103,1,0],["rock1",90,461,19,1,0]],19],
+["Past Uranus to Venus",2,[444,915],["venus",501,184,23,0],[["uranus",517,598,91,1.1,0]],18],
+["Asteroid alley to Charon",3,[326,931],["charon",109,173,23,0],[["rock1",333,429,15,1,0],["rock4",186,445,15,1,0],["rock1",309,604,27,1,0],["rock2",215,318,22,1,0],["rock1",269,471,31,1,0]],19],
+["Through the rocks to Charon",3,[325,904],["charon",80,236,23,0],[["rock2",294,585,29,1,0],["rock4",127,514,34,1,0],["rock3",467,409,21,1,0],["rock3",251,371,18,1,0],["rock4",440,537,29,1,0],["rock2",529,703,31,1,0],["rock4",219,485,16,1,0],["mercury",50,408,66,1,0]],17],
+["Through the rocks to Jupiter",3,[268,921],["jupiter",489,107,22,0],[["rock4",170,307,29,1,0],["rock2",476,536,20,1,0],["rock2",524,620,32,1,0],["rock1",268,674,24,1,0],["rock3",240,431,26,1,0],["venus",111,645,56,1,0]],19],
+["Weave to Kepler-16b",2,[289,920],["kepler16b",360,213,29,0],[["pluto",332,495,56,1,0],["jupiter",102,585,53,1,0]],17],
+["Around Venus to Uranus",2,[384,927],["uranus",440,157,30,0],[["venus",307,442,56,1,0]],18],
+["Around a red dwarf to Io",2,[343,929],["io",387,123,27,0],[["star_red",427,506,104,0.9,0]],18],
+["Two-step to Ceres",3,[241,908],["ceres",87,129,19,0],[["mars",78,474,80,1.1,0],["neptune",139,662,55,0.9,0]],18],
+["Moon in the way to Mimas",2,[461,935],["mimas",164,185,22,0],[["kepler16b",157,577,64,1.2,0],["moon",32,571,17,1,[0,-8]]],18],
+["Weave to an orange star",2,[313,921],["star_orange",386,232,26,0],[["neptune",359,429,73,1.1,0],["uranus",346,653,60,1.2,0]],17],
+["Dodge the moon to Saturn",3,[276,930],["saturn",287,103,19,0],[["ceres",66,461,75,1.2,0],["moon",73,323,20,1,[0,-9]]],19],
+["Past Pluto to Mars",3,[369,919],["mars",211,189,19,0],[["pluto",427,466,96,1.3,0],["europa",216,379,27,1.1,0]],18],
+["Past Jupiter to Miranda",3,[431,909],["miranda",84,216,27,0],[["jupiter",439,659,77,1.3,0],["moon",510,354,27,1.1,0]],18],
+["Off to a yellow star",2,[193,935],["star_yellow",373,103,24,0],[["blackhole",334,466,15,1,0]],19],
+["Run to a yellow star",2,[257,911],["star_yellow",314,171,28,0],[["mercury",173,534,77,0.9,0],["triton",151,677,26,1,[0,9]]],18],
+["Double bend to Uranus",2,[174,915],["uranus",353,139,21,0],[["earth",309,530,66,1,0],["uranus",40,573,53,0.8,0]],18],
+["Around the Sun to Jupiter",2,[357,906],["jupiter",415,124,19,0],[["sun",102,535,71,1.2,0],["rock4",254,419,26,1,0]],18],
+["Around Saturn to Pluto",2,[163,929],["pluto",482,204,20,0],[["saturn",91,413,60,0.9,0],["titania",331,570,37,1,0]],18],
+["Double bend to a blue star",2,[143,901],["star_blue",363,225,25,0],[["neptune",233,548,61,1.1,0],["venus",358,699,53,0.8,0]],17],
+["Through the rocks to Venus",3,[403,906],["venus",487,120,26,0],[["rock4",400,593,15,1,0],["rock2",507,336,27,1,0],["rock4",296,512,34,1,0],["rock4",90,648,32,1,0],["rock2",523,443,32,1,0],["rock1",120,352,32,1,0],["venus",513,565,60,1,0]],20],
+["Swing by Saturn to Pluto",2,[326,938],["pluto",121,107,30,0],[["saturn",270,430,94,1.3,0]],18],
+["Around Saturn to Vesta",2,[429,922],["vesta",271,138,22,0],[["saturn",374,435,67,1.4,0]],18],
+["Skim Uranus to Mimas",2,[274,912],["mimas",473,136,22,0],[["uranus",323,482,57,1.3,0]],18],
+["Double bend to Charon",2,[238,938],["charon",147,178,20,0],[["mars",226,470,71,1.2,0],["earth",516,606,77,1,0]],18],
+["Double bend to the Moon",2,[233,927],["moon",272,202,22,0],[["kepler16b",539,429,73,0.9,0],["pluto",511,647,68,1.1,0]],18],
+["Two-step to Ganymede",2,[328,916],["ganymede",158,194,28,0],[["saturn",275,546,53,1.3,0],["venus",183,700,71,1.2,0]],18],
+["Double bend to Ceres",2,[266,930],["ceres",278,139,22,0],[["ceres",253,461,47,0.8,0],["venus",58,586,50,0.9,0]],18],
+["Skim Jupiter to a red dwarf",2,[442,931],["star_red",312,145,19,0],[["jupiter",248,423,56,1.2,0],["titan",81,540,32,0.9,0]],18],
+["Around Uranus to Jupiter",3,[306,913],["jupiter",104,154,20,0],[["uranus",266,690,73,1.2,0],["charon",145,318,36,1,0]],19],
+["Swing by Ceres to Vesta",3,[394,922],["vesta",156,174,18,0],[["ceres",122,642,97,1,0]],18],
+["Swing by Mars to a blue star",2,[470,913],["star_blue",307,151,20,0],[["mars",321,498,61,1,0]],18],
+["Weave to Uranus",2,[433,930],["uranus",179,142,21,0],[["mercury",197,423,70,0.9,0],["mercury",401,711,56,1.2,0]],18],
+["Double bend to Europa",2,[370,937],["europa",511,128,21,0],[["jupiter",548,428,72,1.2,0],["kepler16b",519,693,55,1.1,0]],18],
+["Skim Uranus to a yellow star",2,[303,927],["star_yellow",317,107,29,0],[["uranus",250,527,92,1.1,0]],18],
+["Moon in the way to Callisto",2,[179,926],["callisto",213,209,29,0],[["saturn",41,604,61,1.1,0],["miranda",0,600,18,1,[0,13]]],18],
+["Two-step to Triton",2,[425,915],["triton",311,122,26,0],[["pluto",318,454,58,1.1,0],["kepler16b",546,543,61,1,0]],18],
+["Past Mars to Pluto",2,[386,901],["pluto",121,117,24,0],[["mars",469,514,74,1.2,0]],19],
+["Swing by Uranus to Ganymede",2,[260,918],["ganymede",442,206,26,0],[["uranus",119,618,70,1,0]],18],
+["Around Mars to Earth",2,[419,927],["earth",314,201,21,0],[["mars",164,588,97,1.3,0]],18],
+["Dodge the moon to Charon",2,[363,901],["charon",473,137,27,0],[["pluto",472,529,62,1,0],["miranda",514,653,16,1,[0,10]]],18],
+["Weave to a blue star",3,[259,935],["star_blue",436,140,19,0],[["jupiter",144,524,67,1,0],["saturn",295,686,55,1,0]],19],
+["Through the rocks to Pluto",3,[156,936],["pluto",130,238,21,0],[["rock1",294,647,22,1,0],["rock4",350,504,34,1,0],["rock2",95,716,20,1,0],["rock3",185,433,33,1,0],["earth",530,604,56,1,0]],18],
+["Run to a yellow star",2,[386,920],["star_yellow",318,112,24,0],[["kepler16b",235,475,94,0.9,0]],18],
+["Two-step to Neptune",2,[423,929],["neptune",514,151,28,0],[["earth",119,373,70,1.2,0],["earth",399,686,57,0.9,0]],18],
+["Past Neptune to Saturn",2,[354,931],["saturn",93,203,20,0],[["neptune",350,494,91,1.3,0]],18],
+["Off to a red dwarf",2,[416,923],["star_red",128,233,21,0],[["star_yellow",238,652,60,1,0]],18],
+["Skim Ceres to a yellow star",2,[326,936],["star_yellow",176,144,31,0],[["ceres",482,449,88,1.2,0],["triton",135,520,30,1,0]],18],
+["Weave to Callisto",2,[432,939],["callisto",261,145,26,0],[["earth",218,531,54,1.2,0],["jupiter",417,557,64,1.1,0]],18],
+["Past Earth to Earth",2,[225,921],["earth",447,114,32,0],[["earth",528,406,87,1.3,0]],18],
+["Double bend to Pluto",2,[292,924],["pluto",246,160,22,0],[["earth",201,434,65,1.2,0],["jupiter",45,610,69,1.1,0]],18],
+["Slingshot to a red dwarf",2,[385,938],["star_red",129,108,27,0],[["blackhole",376,503,15,0.9,0]],19],
+["Around Pluto to Jupiter",2,[376,934],["jupiter",314,168,30,0],[["pluto",310,470,90,0.8,0],["titania",127,332,38,1,0]],18],
+["Past the Sun to Earth",2,[253,906],["earth",342,218,24,0],[["sun",169,568,94,1,0],["rock1",126,416,16,1,0]],17],
+["Slingshot to Saturn",3,[327,930],["saturn",353,180,21,0],[["star_blue",135,546,90,1.1,0],["rock2",369,491,23,1,0]],19],
+["Through the rocks to Uranus",3,[211,940],["uranus",271,146,30,0],[["rock2",236,545,33,1,0],["rock2",359,345,29,1,0],["rock4",244,335,30,1,0],["rock4",364,704,32,1,0],["rock2",490,541,23,1,0],["jupiter",359,572,54,1,0]],19],
+["Skim Mars to Ceres",3,[258,931],["ceres",359,126,19,0],[["mars",537,573,67,1.2,0]],19],
+["Dark detour to Pluto",2,[376,926],["pluto",363,106,19,0],[["blackhole",100,575,15,0.8,0]],19],
+["Moon in the way to the Sun",2,[232,908],["sun",116,112,30,0],[["earth",304,496,56,1.1,0],["charon",397,398,25,1,[0,-12]]],18],
+["Skim Ceres to Uranus",3,[135,928],["uranus",212,160,19,0],[["ceres",497,684,91,1.1,0]],18],
+["Double bend to Triton",2,[166,929],["triton",386,109,21,0],[["kepler16b",274,553,51,1,0],["pluto",492,635,54,1.1,0]],19],
+["Double bend to Jupiter",2,[295,910],["jupiter",485,153,27,0],[["jupiter",253,496,77,0.9,0],["mars",64,601,48,1,0]],18],
+["Skim Saturn to Io",3,[235,915],["io",154,152,22,0],[["saturn",350,648,87,0.9,0]],18],
+["Two-step to Titan",2,[227,924],["titan",273,169,26,0],[["venus",67,376,51,1,0],["jupiter",156,605,72,1.2,0]],18],
+["Weave to Vesta",2,[209,927],["vesta",472,230,29,0],[["venus",61,374,62,1,0],["ceres",95,649,61,1,0]],18],
+["Past Kepler-16b to Europa",2,[190,905],["europa",319,154,31,0],[["kepler16b",227,483,92,0.9,0],["europa",70,412,37,1.2,0]],18],
+["Run to a yellow star",2,[145,902],["star_yellow",361,150,31,0],[["mercury",231,633,63,1.1,0],["ganymede",113,330,33,1.4,0]],18],
+["Rock dodge to Saturn",3,[419,923],["saturn",227,173,26,0],[["rock4",278,646,29,1,0],["rock4",205,320,22,1,0],["rock1",534,393,20,1,0],["rock2",381,612,28,1,0],["rock3",462,539,29,1,0],["rock2",371,375,26,1,0],["mercury",54,550,61,1,0]],18],
+["Slingshot to an orange star",2,[316,914],["star_orange",488,231,21,0],[["kepler16b",315,541,61,1.3,0]],17],
+["Off to Saturn",2,[150,915],["saturn",421,122,25,0],[["blackhole",355,517,19,0.9,0],["rock1",374,605,27,1,0]],18],
+["Two-step to a red dwarf",2,[236,938],["star_red",191,170,29,0],[["pluto",317,454,61,1.1,0],["pluto",53,579,47,1,0]],18],
+["Weave to Saturn",3,[334,922],["saturn",86,150,27,0],[["neptune",283,513,67,0.9,0],["mars",554,586,75,1.3,0]],19],
+["Slingshot to a red dwarf",3,[353,931],["star_red",238,172,32,0],[["rock2",466,484,21,1,0],["rock2",290,624,28,1,0],["rock3",113,507,16,1,0],["rock4",266,416,23,1,0],["rock4",146,365,21,1,0],["ceres",62,627,46,1,0]],18],
+["Rock dodge to the Moon",3,[177,906],["moon",239,186,27,0],[["rock2",184,615,23,1,0],["rock1",533,696,19,1,0],["rock2",121,456,18,1,0],["rock2",344,331,25,1,0],["rock4",157,386,28,1,0],["rock1",480,420,19,1,0],["kepler16b",340,468,72,1,0]],25],
+["Slingshot to a yellow star",2,[237,928],["star_yellow",102,111,23,0],[["earth",339,404,64,1.1,0],["triton",238,551,33,0.8,0]],19],
+["Weave to Titan",2,[410,927],["titan",152,199,30,0],[["jupiter",51,558,47,1,0],["saturn",406,694,79,1,0]],18],
+["Moon in the way to Venus",2,[210,921],["venus",455,111,30,0],[["mars",130,486,82,1,0],["enceladus",207,371,24,1,[0,10]]],19],
+["Skim the Sun to Venus",2,[347,919],["venus",440,110,28,0],[["sun",314,453,56,0.9,0]],19],
+["Past Ceres to Earth",2,[285,916],["earth",389,130,27,0],[["ceres",260,672,56,1.2,0],["ganymede",429,417,29,0.9,0]],18],
+["Weave to a red dwarf",2,[247,918],["star_red",467,166,27,0],[["uranus",189,365,67,0.9,0],["kepler16b",62,567,68,1,0]],18],
+["Asteroid alley to Titania",2,[257,934],["titania",333,148,25,0],[["rock1",437,702,16,1,0],["rock3",485,374,18,1,0],["rock2",294,414,17,1,0],["rock3",431,610,28,1,0],["saturn",269,559,69,1,0]],18],
+["Around Pluto to Earth",2,[407,919],["earth",239,198,29,0],[["pluto",219,519,79,0.8,0],["callisto",353,439,27,1.1,0]],17],
+["Past the Sun to Mimas",2,[260,933],["mimas",402,204,21,0],[["sun",541,575,97,0.9,0]],18],
+["Rock dodge to a red dwarf",3,[351,927],["star_red",519,162,31,0],[["rock3",260,541,31,1,0],["rock3",173,303,27,1,0],["rock2",289,665,32,1,0],["rock1",404,445,22,1,0],["rock4",422,535,29,1,0]],19],
+["Run to an orange star",2,[397,918],["star_orange",97,172,26,0],[["star_red",44,539,102,1,0]],18],
+["Slingshot to Callisto",3,[308,938],["callisto",375,152,24,0],[["rock2",193,407,29,1,0],["rock4",113,474,21,1,0],["rock2",508,312,34,1,0],["rock3",335,439,21,1,0],["rock2",390,551,24,1,0],["jupiter",258,597,55,1,0]],23],
+["Past Pluto to the Sun",3,[123,916],["sun",286,131,24,0],[["pluto",334,692,60,1.3,0],["titan",81,428,32,0.9,0]],19],
+["Past Kepler-16b to Pluto",2,[369,932],["pluto",119,191,29,0],[["kepler16b",117,475,85,1.1,0],["mimas",483,508,26,1.1,0]],18],
+["Run to a yellow star",3,[310,905],["star_yellow",290,114,20,0],[["mercury",244,623,100,0.8,0],["titania",123,317,38,1.3,0]],18],
+["Run to an orange star",2,[140,907],["star_orange",519,123,29,0],[["venus",235,614,57,1.1,0],["ganymede",199,716,19,1,[0,-8]]],20],
+["Past a red dwarf to the Sun",3,[478,915],["sun",473,168,22,0],[["star_red",268,617,102,0.8,0]],18],
+["Swing by Mars to Jupiter",2,[469,915],["jupiter",309,206,19,0],[["mars",318,549,99,1,0],["enceladus",147,565,35,1.2,0]],17],
+["Dark detour to Earth",2,[157,937],["earth",108,120,18,0],[["blackhole",185,535,14,0.9,0]],19],
+["Slingshot to Enceladus",2,[248,905],["enceladus",305,201,30,0],[["star_blue",479,660,102,0.8,0]],17],
+["Skim Earth to Callisto",2,[142,921],["callisto",423,195,28,0],[["earth",100,597,63,0.9,0]],18],
+["Rock dodge to Venus",3,[328,932],["venus",494,193,23,0],[["rock4",538,705,28,1,0],["rock3",148,580,18,1,0],["rock4",186,656,23,1,0],["rock1",327,421,18,1,0],["rock3",329,307,27,1,0],["rock4",451,419,18,1,0]],18],
+["Off to a blue star",2,[371,927],["star_blue",472,193,28,0],[["neptune",347,556,64,0.9,0],["mimas",461,587,21,1,[0,8]]],18],
+["Skim a blue star to Venus",2,[255,931],["venus",204,211,28,0],[["star_blue",196,506,89,1,0],["rock4",487,524,23,1,0]],17],
+["Dodge the moon to Enceladus",2,[389,917],["enceladus",269,196,20,0],[["mercury",254,537,56,1.2,0],["triton",155,613,21,1,[0,-9]]],18],
+["Dodge the moon to the Sun",2,[174,938],["sun",273,111,32,0],[["mercury",199,441,71,0.9,0],["triton",296,337,20,1,[0,-9]]],18],
+["Around Venus to Charon",2,[244,932],["charon",201,182,28,0],[["venus",193,560,58,1,0]],18],
+["Off to a yellow star",2,[280,912],["star_yellow",478,198,24,0],[["star_yellow",376,556,54,0.9,0]],18],
+["Past Neptune to Saturn",3,[204,912],["saturn",223,123,25,0],[["neptune",481,624,100,1.1,0],["miranda",101,380,37,1.1,0]],18],
+["Off to Mercury",2,[311,903],["mercury",370,145,31,0],[["star_blue",148,553,60,1,0],["rock4",504,297,16,1,0]],18],
+["Double bend to a blue star",2,[327,916],["star_blue",199,162,18,0],[["mars",319,431,46,1.2,0],["venus",501,572,53,0.8,0]],18],
+["Two-step to Vesta",2,[338,913],["vesta",404,134,23,0],[["ceres",397,362,51,1.2,0],["neptune",352,607,77,1.1,0]],18],
+["Past Mars to Ganymede",2,[296,901],["ganymede",353,226,22,0],[["mars",368,489,99,1.2,0],["ariel",142,619,35,0.9,0]],16],
+["Slingshot to Ganymede",3,[460,907],["ganymede",255,217,28,0],[["rock1",123,631,25,1,0],["rock4",286,543,17,1,0],["rock4",441,400,32,1,0],["rock2",433,638,28,1,0],["rock2",197,308,15,1,0],["ceres",181,471,70,1,0]],17],
+["Weave to Uranus",2,[244,914],["uranus",99,231,31,0],[["mars",117,440,59,1,0],["saturn",231,634,62,0.9,0]],18],
+["Moon in the way to Ariel",2,[363,908],["ariel",459,197,27,0],[["pluto",527,502,58,0.9,0],["vesta",401,447,17,1,[0,9]]],17],
+["Run to an orange star",2,[465,935],["star_orange",386,158,25,0],[["uranus",57,486,79,1.1,0],["ariel",186,468,17,1,[0,-10]]],18],
+["Around Ceres to Miranda",2,[401,907],["miranda",193,181,31,0],[["ceres",287,550,72,1.2,0],["titania",82,638,27,1.3,0]],18],
+["Skim Saturn to Titan",2,[431,914],["titan",268,107,31,0],[["saturn",556,515,79,0.9,0],["io",163,464,35,0.9,0]],19],
+["Dark detour to Uranus",2,[245,939],["uranus",444,156,22,0],[["blackhole",97,583,16,0.7,0]],19],
+["Moon in the way to Mercury",2,[469,903],["mercury",282,211,21,0],[["uranus",343,481,65,1.2,0],["ganymede",248,578,24,1,[0,-12]]],17],
+["Around Ceres to Ganymede",2,[381,935],["ganymede",400,197,22,0],[["ceres",207,414,63,0.9,0]],18],
+["Swing by Venus to Kepler-16b",3,[214,907],["kepler16b",285,213,19,0],[["venus",365,641,96,1.1,0]],17],
+["Slingshot to an orange star",2,[260,910],["star_orange",406,235,27,0],[["saturn",106,508,46,0.9,0],["mercury",181,653,76,1.2,0]],17],
+["Moon in the way to Callisto",3,[386,921],["callisto",123,130,25,0],[["kepler16b",441,617,83,1.2,0],["callisto",442,457,22,1,[0,-13]]],19],
+["Edge of the void to Mars",2,[168,929],["mars",353,208,21,0],[["blackhole",269,614,16,1.1,0]],18],
+["Skim Saturn to Triton",2,[277,928],["triton",167,221,25,0],[["saturn",383,620,55,1.2,0],["ariel",383,436,37,1.3,0]],18],
+["Off to a blue star",3,[166,904],["star_blue",347,153,19,0],[["star_red",178,534,72,1,0],["rock1",101,341,22,1,0]],18],
+["Past Saturn to a yellow star",2,[446,924],["star_yellow",392,206,28,0],[["saturn",426,623,70,1,0],["triton",202,307,29,0.8,0]],18],
+["Past Ceres to Saturn",2,[352,938],["saturn",262,177,29,0],[["ceres",47,618,74,1.1,0],["triton",473,488,37,1,0]],18],
+["Run to an orange star",2,[456,933],["star_orange",320,128,31,0],[["mercury",478,594,55,1,0],["titania",225,628,23,0.9,0]],19],
+["Run to a red dwarf",3,[154,916],["star_red",144,113,19,0],[["neptune",182,610,57,1.2,0],["enceladus",88,667,18,1,[0,-10]]],19],
+["Run to a yellow star",3,[353,932],["star_yellow",430,154,21,0],[["jupiter",92,675,96,1.2,0],["charon",460,439,37,1.2,0]],18],
+["Edge of the void to Titan",2,[274,917],["titan",296,105,23,0],[["blackhole",351,518,15,0.6,0],["rock2",276,593,23,1,0]],18],
+["Double bend to Pluto",2,[175,919],["pluto",252,209,28,0],[["jupiter",483,547,71,0.9,0],["ceres",284,669,76,0.9,0]],17],
+["Edge of the void to Mars",2,[282,939],["mars",385,140,32,0],[["blackhole",504,622,15,0.9,0],["rock1",461,552,15,1,0]],18],
+["Two-step to an orange star",2,[472,909],["star_orange",458,237,26,0],[["mars",87,556,72,0.9,0],["mars",519,563,62,0.9,0]],17],
+["Swing by Mercury to Uranus",2,[124,904],["uranus",283,205,22,0],[["mercury",178,520,76,1.3,0],["titan",473,599,34,1,0]],17]
+];
+/*DAILY END*/
 
 // ---------- setup ----------
 const cv = document.getElementById('c'), ctx = cv.getContext('2d');
@@ -1065,9 +1498,9 @@ const S = {
   custom: null, shot: null, lastShot: null, steps: 0, replay: null,
 };
 function resetProbe() { S.probe = { x: LV.start.x, y: LV.start.y, vx: 0, vy: 0, t: 0 }; S.trail = []; S.mode = 'ready'; S.fuel = 0; }
-function restart() { S.launches = 0; S.shard = false; S.ghost = []; S.particles = []; S.rings = []; resetProbe(); updateHud(); hideSheets(); showHint(!!LV.tutorial); }
+function restart() { if (S.daily && !S.daily.scored) Object.assign(S.daily, { el: 0, on: false, done: false }); S.launches = 0; S.shard = false; S.ghost = []; S.particles = []; S.rings = []; resetProbe(); updateHud(); hideSheets(); showHint(!!LV.tutorial); }
 function loadLevel(i, announce) {
-  S.preview = false; S.custom = null; S.replay = null; customHud();
+  saveRun(); S.preview = false; S.custom = null; S.daily = null; S.replay = null; customHud(); dailyHud();
   levelIndex = Math.max(0, Math.min(LEVELS.length - 1, i)); LV = LEVELS[levelIndex]; store.set('last', LV.id);
   $('lvname').textContent = LV.id + ' · ' + LV.name;
   restart();
@@ -1079,6 +1512,7 @@ function loadLevel(i, announce) {
 }
 function updateHud() {
   $('launches').innerHTML = S.launches + '<i> / par ' + LV.par + '</i>';
+  if (S.daily) { dailyClock(); return; }
   $('shard').textContent = S.shard ? 'Got it' : '–';
   $('shard').style.color = S.shard ? 'var(--thrust)' : '';
 }
@@ -1113,6 +1547,7 @@ cv.addEventListener('pointerdown', e => {
   if (S.replay) return;
   if (S.mode === 'flying' && S.fuel === 1) { useFuel(e.clientX, e.clientY); return; }
   if (S.mode !== 'ready' || activePointer !== null) return;
+  if (S.daily && S.daily.done) return; // the run is over: its card has the next step
   activePointer = e.pointerId; cv.setPointerCapture(e.pointerId);
   S.aimFrom = { x: e.clientX, y: e.clientY }; S.aimTo = { x: e.clientX, y: e.clientY }; S.mode = 'aiming'; showHint(false); sfx.grab();
 });
@@ -1130,13 +1565,16 @@ cv.addEventListener('pointercancel', e => { if (S.mode === 'edit') edUp(e); else
 
 function launch(a) {
   // the flight keeps the gravity and throw it started with; a replay uses the maker's
-  const tn = S.replay ? { gravity: S.replay.g, power: S.replay.w } : { gravity: tune.gravity, power: tune.power };
+  // the daily challenge flies at the default gravity and throw, so it is the same puzzle on every phone
+  const tn = S.replay ? { gravity: S.replay.g, power: S.replay.w } : S.daily ? { gravity: 1, power: 1 } : { gravity: tune.gravity, power: tune.power };
   S.shot = tn; S.steps = 0; S.fuel = 0;
   S.lastShot = { a: a.angle, p: a.power, g: tn.gravity, w: tn.power, n: 0 };
   const v = launchVel(a.angle, a.power, tn);
   S.probe = { x: LV.start.x, y: LV.start.y, vx: v.vx, vy: v.vy, t: 0 };
   S.trail = [{ x: S.probe.x, y: S.probe.y }]; S.mode = 'flying';
-  if (!S.replay) S.launches++; updateHud(); sfx.launch(a.power); buzz(12);
+  if (!S.replay) S.launches++;
+  if (S.daily) { S.daily.on = true; saveRun(); }
+  updateHud(); sfx.launch(a.power); buzz(12);
   for (let i = 0; i < 18; i++) { const ang = a.angle + Math.PI + (Math.random() - 0.5) * 1.2, sp = 40 + Math.random() * 120 * a.power;
     S.particles.push({ x: S.probe.x, y: S.probe.y, vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp, life: 0.5 + Math.random() * 0.3, max: 0.8, c: 'thrust' }); }
 }
@@ -1168,6 +1606,7 @@ function endFlight(ev) {
     else toast('The replay missed. Try it yourself', 'var(--dim)');
     return;
   }
+  if (S.daily) { if (dailyEnd(ev)) return; }
   if (ev === 'win' && S.custom) {
     S.mode = 'won'; const tq = bodyNow(LV.target); S.rings.push({ x: tq.x, y: tq.y, t: 0 }, { x: tq.x, y: tq.y, t: -0.18 });
     burst(S.probe.x, S.probe.y, 40, 'orbit', 160); sfx.win(); buzz([20, 40, 70]);
@@ -1270,7 +1709,7 @@ function showWin() {
   $('next').textContent = S.custom ? 'Play another code' : !ok ? 'See your stars' : worldOf(LEVELS[ni]) !== worldOf(LV) ? 'On to World ' + worldOf(LEVELS[ni]) : 'Next level';
   $('winSheet').hidden = false; $('next').focus({ preventScroll: true });
 }
-function hideSheets() { for (const id of ['winSheet', 'tuneSheet', 'aboutSheet', 'levelSheet', 'addSheet', 'shareSheet', 'codeSheet']) $(id).hidden = true; }
+function hideSheets() { for (const id of ['winSheet', 'dailySheet', 'tuneSheet', 'aboutSheet', 'levelSheet', 'addSheet', 'shareSheet', 'codeSheet']) $(id).hidden = true; }
 
 // ---------- level select ----------
 // a world opens once you hold enough stars from the worlds before it; inside a world, beat a level to open the next
@@ -1298,6 +1737,7 @@ function showLevels() {
       `<img src="assets/${l.target.id}.webp" alt=""><span class="t"><small>${l.id}${open ? '' : ' · locked'}</small><b>${l.name}</b><span class="mini">${mini}</span></span></button>`;
   }).join('');
   $('totalStars').textContent = total + ' / ' + LEVELS.length * 3 + ' stars';
+  paintDailyTile();
   $('levelSheet').hidden = false;
   // scroll only the card (never the page) so the current level sits just under the pinned title
   const card = $('levelSheet').querySelector('.card'), pin = card.querySelector('.pin'), cur = $('levelGrid').querySelector('.tile.current');
@@ -1365,8 +1805,8 @@ function solHud() { const c = S.custom; $('solBtn').hidden = !(c && !c.test && c
 function loadCustom(spec, meta) {
   const lv = buildLevel(spec);
   if (document.body.classList.contains('editing')) { document.body.classList.remove('editing'); ED.ptrs.clear(); resize(); }
-  S.custom = Object.assign({ spec }, meta); S.replay = null; S.replayNext = null; S.solHinted = false;
-  LV = lv; customHud();
+  saveRun(); S.custom = Object.assign({ spec }, meta); S.daily = null; S.replay = null; S.replayNext = null; S.solHinted = false;
+  LV = lv; customHud(); dailyHud();
   const by = !meta.test && spec.a ? spec.a : '';
   $('lvname').textContent = (meta.test ? 'Testing · ' : meta.code ? meta.code + ' · ' : by ? '' : 'Shared level · ') + spec.n + (by ? ' · by ' + by : '');
   restart(); clearTimeout(S.noteT);
@@ -1404,6 +1844,7 @@ function openFromAddress() {
   try {
     const q = new URLSearchParams(location.search), h = location.hash;
     if (h.startsWith('#l=')) { openLink(h.slice(3)); return; }
+    if (h === '#daily' || q.has('daily')) { startDaily(); return; }
     // #party=win, #party=world or #party=finale shows that celebration without saving any stars (for checking it)
     const party = (h.match(/^#party=(win|world|finale)$/) || [])[1];
     if (party) { previewParty(party); return; }
@@ -1438,6 +1879,124 @@ $('codeBtn').onclick = () => showCode();
 $('codeGo').onclick = () => goCode();
 $('codeIn').addEventListener('keydown', e => { if (e.key === 'Enter') goCode(); });
 $('codeIn').addEventListener('input', () => { const v = $('codeIn').value.toUpperCase().replace(/[^A-Z0-9]/g, ''); if (v !== $('codeIn').value) $('codeIn').value = v; });
+
+// ---------- daily challenge ----------
+// One level a day from the DAILY list, picked by the date on the phone, so everyone gets the same one with no server.
+// The first run of the day is scored: up to 6 shots, a star for reaching the target, one for par and one for a fast finish.
+// The streak counts the days in a row you played, and is kept on this phone. Missing a day starts it over.
+const DAILY_SHOTS = 6, DAILY_EPOCH = Date.UTC(2026, 10, 29); // Daily #1 is 29 November 2026
+function dayNum(d) { d = d || new Date(); return Math.max(1, Math.round((Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) - DAILY_EPOCH) / 864e5) + 1); }
+function dailyEntry(n) { const e = DAILY[(n - 1) % DAILY.length]; return { spec: cleanSpec({ v: 1, n: e[0], par: e[1], s: e[2], t: e[3], b: e[4], f: 0, k: 0 }), fast: e[5] }; }
+function dailyData() { const d = store.get('daily', null) || {}; return { last: d.last || 0, streak: d.streak || 0, best: d.best || 0, res: d.res || {} }; }
+function streakNow(d) { return d.last >= dayNum() - 1 ? d.streak : 0; }
+const fmtT = s => { s = Math.max(0, Math.floor(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+const plural = (n, one, many) => n + ' ' + (n === 1 ? one : many);
+function dailyHud() {
+  const d = S.daily;
+  $('launchesL').textContent = d ? (d.scored ? 'Shots · ' + DAILY_SHOTS + ' max' : 'Shots') : 'Launches';
+  $('shardL').textContent = d ? 'Time' : 'Star shard';
+  $('retry').hidden = !!(d && d.scored);
+  if (d) { $('shard').style.color = ''; dailyClock(); }
+}
+function dailyClock() { const d = S.daily; if (!d) return; const t = fmtT(d.el); if ($('shard').textContent !== t) $('shard').textContent = t; }
+function saveRun() { const d = S.daily; if (d && d.scored && !d.done) store.set('dailyRun', { n: d.n, l: S.launches, el: Math.round(d.el * 10) / 10 }); }
+addEventListener('visibilitychange', () => { if (document.hidden) saveRun(); });
+addEventListener('pagehide', saveRun);
+function loadDaily(n, scored) {
+  saveRun(); const { spec, fast } = dailyEntry(n);
+  if (document.body.classList.contains('editing')) { document.body.classList.remove('editing'); ED.ptrs.clear(); resize(); }
+  S.preview = false; S.custom = null; S.replay = null; S.replayNext = null; customHud();
+  LV = buildLevel(spec); LV.id = 'daily';
+  S.daily = { n, fast, scored, el: 0, on: false, done: false };
+  $('lvname').textContent = 'Daily #' + n + ' · ' + spec.n;
+  restart(); clearTimeout(S.noteT);
+  // leaving the scored run and coming back the same day picks it up where it was
+  if (scored) { const r = store.get('dailyRun', null); if (r && r.n === n) { S.launches = r.l || 0; S.daily.el = r.el || 0; S.daily.on = S.launches > 0; } }
+  dailyHud(); updateHud();
+  const left = DAILY_SHOTS - S.launches;
+  toast(spec.n, 'var(--ink)', 'Daily #' + n + ' · ' + (scored ? plural(left, 'shot', 'shots') + (S.launches ? ' left' : '') : 'just for fun'), 2400);
+}
+function startDaily() {
+  const n = dayNum();
+  if (dailyData().res[n]) { loadDaily(n, false); showDaily(n); } else loadDaily(n, true);
+}
+// a flight in the daily ended; returns true when it took care of everything
+function dailyEnd(ev) {
+  const d = S.daily;
+  if (ev === 'win') {
+    S.mode = 'won'; d.done = true; const tq = bodyNow(LV.target);
+    S.rings.push({ x: tq.x, y: tq.y, t: 0 }, { x: tq.x, y: tq.y, t: -0.18 });
+    burst(S.probe.x, S.probe.y, 40, 'orbit', 160); buzz([20, 40, 70]);
+    if (d.scored) { const r = finishDaily(true); if (r.s === 3) { sfx.world(); confetti(130); setTimeout(() => { if (S.daily === d) confetti(90, true); }, 600); } else { sfx.win(); confetti(80); } }
+    else { sfx.win(); confetti(50); }
+    setTimeout(() => { if (S.daily === d) showDaily(d.n, !d.scored); }, d.scored ? 1300 : 1000);
+    return true;
+  }
+  if (d.scored && S.launches >= DAILY_SHOTS) {
+    d.done = true; finishDaily(false);
+    setTimeout(() => { if (S.daily === d) showDaily(d.n); }, 1500);
+  }
+  return false; // the usual crash or lost effects still play
+}
+function finishDaily(won) {
+  const d = S.daily, n = d.n, t = Math.round(d.el), st = dailyData();
+  const s = won ? 1 + (S.launches <= LV.par ? 1 : 0) + (t <= d.fast ? 1 : 0) : 0;
+  if (!st.res[n]) {
+    st.res[n] = { s, l: S.launches, t, w: won ? 1 : 0 };
+    st.streak = st.last === n - 1 ? st.streak + 1 : st.last === n ? st.streak : 1;
+    st.last = Math.max(st.last, n); st.best = Math.max(st.best, st.streak);
+    for (const k of Object.keys(st.res).map(Number).sort((a, b) => b - a).slice(60)) delete st.res[k];
+    store.set('daily', st);
+  }
+  store.set('dailyRun', null);
+  return st.res[n];
+}
+function showDaily(n, practice) {
+  const st = dailyData(), r = st.res[n]; if (!r) return;
+  const { spec, fast } = dailyEntry(n), name = buildLevel(spec).target.name, s = streakNow(st);
+  hideSheets(); S.dailyShown = n;
+  let day = ''; try { day = new Date().toLocaleDateString(undefined, { month: 'short', day: 'numeric' }); } catch (e) {}
+  $('dTop').textContent = 'Daily #' + n + (day ? ' · ' + day : '');
+  $('dTitle').textContent = r.w ? 'You reached ' + name : 'Out of shots';
+  $('dStars').innerHTML = [0, 1, 2].map(i => `<span class="${i < r.s ? 'on' : 'off'}" style="animation-delay:${0.2 + i * 0.28}s">${STAR}</span>`).join('');
+  for (let i = 0; i < r.s; i++) setTimeout(() => { if (!$('dailySheet').hidden) sfx.star(i); }, 200 + i * 280);
+  const li = (ok, t) => { const e = document.createElement('li'); if (ok) e.className = 'ok'; e.textContent = t; return e; };
+  const g = $('dGoals'); g.innerHTML = '';
+  g.append(li(r.w, r.w ? 'Reached ' + name : 'Reach ' + name + ' in ' + DAILY_SHOTS + ' shots'),
+    li(r.w && r.l <= spec.par, 'Par: ' + plural(spec.par, 'shot', 'shots') + ' or fewer (you took ' + r.l + ')'),
+    li(r.w && r.t <= fast, 'Fast: done in ' + fmtT(fast) + ' or less' + (r.w ? ' (you took ' + fmtT(r.t) + ')' : '')));
+  $('dStreak').textContent = s;
+  $('dStreakT').innerHTML = (s === 1 ? 'day' : 'days') + ' in a row<small>Best: ' + Math.max(st.best, s) + '</small>';
+  $('dMsg').textContent = practice ? 'Just for fun: ' + plural(S.launches, 'shot', 'shots') + ' in ' + fmtT(S.daily ? S.daily.el : 0) + '. Your score for today stays the same.' : '';
+  const now = new Date(), mid = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1), mins = Math.max(1, Math.ceil((mid - now) / 60000));
+  $('dNext').textContent = 'A new level in ' + (mins >= 60 ? Math.floor(mins / 60) + ' h ' : '') + (mins % 60) + ' min';
+  $('dailySheet').hidden = false; $('dShare').focus({ preventScroll: true });
+}
+function shareText(n) {
+  const st = dailyData(), r = st.res[n], s = streakNow(st);
+  const stars = '⭐'.repeat(r.s) + '☆'.repeat(3 - r.s);
+  const line = r.w ? plural(r.l, 'shot', 'shots') + ' · ' + fmtT(r.t) : 'Out of shots';
+  return 'Gravsling Daily #' + n + ' ' + stars + '\n' + line + (s > 1 ? ' · ' + s + '-day streak' : '') + '\n' + SITE + '/#daily';
+}
+$('dShare').onclick = async () => {
+  const n = S.dailyShown, t = shareText(n), m = $('dMsg');
+  if (navigator.share) { try { await navigator.share({ text: t }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
+  if (await copyText(t)) { m.textContent = 'Copied. Paste it into a text or a post.'; return; }
+  m.textContent = 'Copy this: '; const box = document.createElement('textarea'); box.className = 'copybox'; box.readOnly = true; box.rows = 3; box.value = t;
+  m.append(box); box.focus(); box.select();
+};
+$('dAgain').onclick = () => loadDaily(S.dailyShown || dayNum(), false);
+$('dLevels').onclick = () => showLevels();
+$('dailyBtn').onclick = () => startDaily();
+function paintDailyTile() {
+  const n = dayNum(), st = dailyData(), r = st.res[n], { spec } = dailyEntry(n), s = streakNow(st);
+  $('dailyName').textContent = spec.n;
+  $('dailyImg').src = 'assets/' + spec.t[0] + '.webp';
+  $('dailyBtn').querySelector('small').textContent = 'Today’s challenge · #' + n;
+  $('dailySub').textContent = r ? 'Played today. A new one tomorrow' : 'One level a day, the same for everyone';
+  $('dailyState').innerHTML = r ? '<span class="mini">' + [0, 1, 2].map(k => `<span class="${k < r.s ? 'on' : 'off'}">${STAR}</span>`).join('') + '</span>' : 'Play';
+  $('dailyStreak').textContent = s ? s + '-day streak' : '';
+}
 $('codeBack').onclick = () => { if (S.custom) hideSheets(); else showLevels(); };
 $('backEd').onclick = () => openEditor();
 
@@ -1693,6 +2252,7 @@ function update(dt) {
     if (S.mode === 'flying' && (!last || Math.hypot(S.probe.x - last.x, S.probe.y - last.y) > 3)) S.trail.push({ x: S.probe.x, y: S.probe.y });
     if (S.trail.length > 900) S.trail.shift();
   } else S.acc = 0;
+  if (S.daily && S.daily.on && !S.daily.done) { S.daily.el += dt; dailyClock(); }
   if (S.mode === 'result') { S.resultT += dt; if (S.resultT > 1.0) resetProbe(); }
   if (S.mode === 'ready' && S.replayNext) { const r = S.replayNext; S.replayNext = null; S.replay = r; launch({ angle: r.a, power: r.p }); }
   for (const p of S.particles) { p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= 0.97; p.vy *= 0.97; p.life -= dt; }
