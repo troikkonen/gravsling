@@ -620,8 +620,8 @@ $('tFx').addEventListener('change', () => { fxOn = $('tFx').checked; store.set('
 $('tMusic').addEventListener('change', () => { musicOn = $('tMusic').checked; store.set('music', musicOn); if (musicOn) { unlock(); startMusic(); } else stopMusic(); });
 
 // ---------- player-made levels: playing one ----------
-const SITE = 'https://gravsling.netlify.app';
-const API = (/(^|\.)gravsling\.netlify\.app$|^localhost$|^127\./.test(location.hostname) ? '' : SITE) + '/api/levels';
+const SITE = 'https://gravsling.stooplight.com'; // the address in share links; gravsling.netlify.app still works too
+const API = (/(^|\.)gravsling\.(netlify\.app|stooplight\.com)$|^localhost$|^127\./.test(location.hostname) ? '' : SITE) + '/api/levels';
 
 // ---------- visit count ----------
 // One ping per browser session, so the admin page can show how many people come in through each web address.

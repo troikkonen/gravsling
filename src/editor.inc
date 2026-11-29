@@ -1,6 +1,6 @@
 // ---------- player-made levels: playing one ----------
-const SITE = 'https://gravsling.netlify.app';
-const API = (/(^|\.)gravsling\.netlify\.app$|^localhost$|^127\./.test(location.hostname) ? '' : SITE) + '/api/levels';
+const SITE = 'https://gravsling.stooplight.com'; // the address in share links; gravsling.netlify.app still works too
+const API = (/(^|\.)gravsling\.(netlify\.app|stooplight\.com)$|^localhost$|^127\./.test(location.hostname) ? '' : SITE) + '/api/levels';
 function customHud() {
   const c = S.custom;
   $('backEd').hidden = !(c && c.test);

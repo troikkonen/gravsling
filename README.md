@@ -2,7 +2,7 @@
 
 Slingshot a probe around real planets, moons, stars and black holes. Phone first, plays in any browser.
 
-Live at https://gravsling.netlify.app
+Live at https://gravsling.stooplight.com (the older address, https://gravsling.netlify.app, still works)
 
 ## What's here
 
@@ -31,5 +31,5 @@ That rebuilds `public/index.html` and `netlify/shared/game.mjs`. Don't edit thos
 
 ## Sharing
 
-- Short code: Share gives a code, and anyone can type it in under Levels, then Play a code. Links look like `https://gravsling.netlify.app/?c=K7Q2`.
+- Short code: Share gives a code, and anyone can type it in under Levels, then Play a code. Links look like `https://gravsling.stooplight.com/?c=K7Q2`. Older `gravsling.netlify.app` links keep working.
 - Link backup: "Copy a link instead" packs the whole level into the link itself (`/#l=...`), so it works even if the code service is down.
