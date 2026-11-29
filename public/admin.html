@@ -27,17 +27,26 @@
   .msg.err { color: var(--bad); }
   .top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
   a { color: #8fb0ff; }
+  h2 { font-size: 17px; margin: 22px 0 8px; }
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px; }
+  .stats div { background: #0a1020; border: 1px solid var(--line); border-radius: 10px; padding: 8px 6px; text-align: center; }
+  .stats b { display: block; font-size: 24px; line-height: 1.2; }
+  .stats span, .stats small { display: block; color: var(--dim); font-size: 12px; }
 </style>
 </head>
 <body>
 <main>
-  <div class="top"><h1>Gravsling levels</h1><button id="out" hidden>Sign out</button></div>
+  <div class="top"><h1>Gravsling admin</h1><button id="out" hidden>Sign out</button></div>
   <section id="login">
     <p>Paste your admin key. It is in your Netlify site settings under Environment variables, named GRAVSLING_ADMIN_KEY.</p>
     <input id="key" type="password" autocomplete="off" placeholder="Admin key">
     <button class="main" id="go">Open</button>
   </section>
   <section id="list" hidden>
+    <h2>Visits by web address</h2>
+    <div id="visits"></div>
+    <p class="meta" id="visitNote"></p>
+    <h2>Shared levels</h2>
     <p>Hide takes a level down for everyone. Rename changes the name players see. You can undo both.</p>
     <input id="find" placeholder="Search by code or name">
     <div class="msg" id="msg"></div>
@@ -50,8 +59,8 @@ const $ = id => document.getElementById(id);
 let KEY = ''; try { KEY = localStorage.getItem('gs-admin') || ''; } catch (e) {}
 let ALL = [];
 function say(el, t, bad) { $(el).textContent = t || ''; $(el).classList.toggle('err', !!bad); }
-async function call(method, body) {
-  const r = await fetch('/api/admin', { method, headers: { 'x-admin-key': KEY, 'content-type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
+async function call(method, body, query) {
+  const r = await fetch('/api/admin' + (query || ''), { method, headers: { 'x-admin-key': KEY, 'content-type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
   let j = null; try { j = await r.json(); } catch (e) {}
   if (!r.ok) { const e = new Error((j && j.error) || 'Something went wrong'); e.status = r.status; throw e; }
   return j;
@@ -77,6 +86,32 @@ function draw() {
     card.append(top, name, meta, acts); box.append(card);
   }
 }
+// visits: one card per web address, with today, the last 7 days and all time
+function drawVisits(j) {
+  const box = $('visits'), days = j.days || [], today = j.today || ''; box.textContent = '';
+  const back = n => { const t = new Date(today + 'T00:00:00Z'); t.setUTCDate(t.getUTCDate() - n); return t.toISOString().slice(0, 10); };
+  const sum = (host, from) => days.reduce((a, d) => { const c = d.hosts[host]; if (c && (!from || d.day >= from)) { a.v += c.v; a.n += c.n; } return a; }, { v: 0, n: 0 });
+  const hosts = (j.hosts || []).slice(); if (days.some(d => d.hosts.other)) hosts.push('other');
+  for (const h of hosts) {
+    const card = document.createElement('div'); card.className = 'lvl';
+    const name = document.createElement('div'); name.className = 'name'; name.textContent = h === 'other' ? 'Anywhere else (previews, embeds)' : h;
+    const stats = document.createElement('div'); stats.className = 'stats';
+    for (const [label, c] of [['today', sum(h, today)], ['last 7 days', sum(h, back(6))], ['all time', sum(h)]]) {
+      const cell = document.createElement('div'), b = document.createElement('b'), s = document.createElement('span'), m = document.createElement('small');
+      b.textContent = c.v.toLocaleString(); s.textContent = (c.v === 1 ? 'visit ' : 'visits ') + label; m.textContent = c.n.toLocaleString() + ' new';
+      cell.append(b, s, m); stats.append(cell);
+    }
+    card.append(name, stats); box.append(card);
+  }
+  const first = days.length ? new Date(days[days.length - 1].day + 'T12:00:00Z').toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }) : '';
+  $('visitNote').textContent = (first ? 'Counting since ' + first + '. ' : 'No visits counted yet. ') +
+    'A visit is one play session. New means the first time that phone or computer opened that address. Days run on Mountain time. ' +
+    'Your own visits to this address are left out on any device where you have signed in on this page.';
+}
+async function loadVisits() {
+  try { drawVisits(await call('GET', null, '?view=visits')); }
+  catch (e) { $('visits').textContent = ''; $('visitNote').textContent = 'Visit counts could not be loaded: ' + e.message; }
+}
 async function act(l, body) {
   try { const r = await call('POST', Object.assign({ code: l.code }, body)); Object.assign(l, r); draw(); say('msg', 'Saved ' + l.code); }
   catch (e) { say('msg', e.message, true); }
@@ -85,7 +120,8 @@ async function load() {
   say('loginMsg', 'Loading…');
   try {
     const j = await call('GET'); ALL = j.levels || [];
-    try { localStorage.setItem('gs-admin', KEY); } catch (e) {}
+    try { localStorage.setItem('gs-admin', KEY); localStorage.setItem('gravsling.skip', '1'); } catch (e) {} // skip: the game leaves this device out of the visit count
+    loadVisits();
     $('login').hidden = true; $('list').hidden = false; $('out').hidden = false; say('loginMsg', ''); draw();
   } catch (e) {
     $('login').hidden = false; $('list').hidden = true;

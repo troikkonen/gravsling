@@ -1,9 +1,11 @@
 // Troy's admin page talks to this. Every call needs the admin key in the x-admin-key header.
 //   GET  /api/admin                                   -> { levels: [{ code, name, created, hidden }] }
+//   GET  /api/admin?view=visits                       -> { hosts, today, days: [{ day, hosts: { host: { v, n } } }] }
 //   POST /api/admin  { code, action: 'hide' | 'show' | 'rename', name }
 import { getStore } from '@netlify/blobs';
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { cleanName } from '../shared/game.mjs';
+import { HOSTS, dayKey, readVisits } from '../shared/visits.mjs';
 
 const CODE_RE = /^[A-HJ-NP-Z2-9]{4}$/;
 const json = (body, status = 200) => new Response(JSON.stringify(body), {
@@ -19,6 +21,9 @@ export default async (req) => {
   const ok = allowed(req);
   if (ok === null) return json({ error: 'The admin key is not set up on the site yet' }, 503);
   if (!ok) return json({ error: 'Wrong admin key' }, 401);
+  if (req.method === 'GET' && new URL(req.url).searchParams.get('view') === 'visits') {
+    return json({ hosts: HOSTS, today: dayKey(), days: await readVisits(getStore({ name: 'visits', consistency: 'strong' })) });
+  }
   const store = getStore({ name: 'levels', consistency: 'strong' });
 
   if (req.method === 'GET') {

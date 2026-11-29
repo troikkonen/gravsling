@@ -622,6 +622,22 @@ $('tMusic').addEventListener('change', () => { musicOn = $('tMusic').checked; st
 // ---------- player-made levels: playing one ----------
 const SITE = 'https://gravsling.netlify.app';
 const API = (/(^|\.)gravsling\.netlify\.app$|^localhost$|^127\./.test(location.hostname) ? '' : SITE) + '/api/levels';
+
+// ---------- visit count ----------
+// One ping per browser session, so the admin page can show how many people come in through each web address.
+// It sends no ID and sets no cookie: only "a visit happened here" and whether this device has been counted here before.
+(function () {
+  try {
+    const h = location.hostname;
+    if (h === 'localhost' || /^127\./.test(h)) return;
+    if (store.get('skip', 0)) return; // the admin's own devices are left out (set when signing in on the admin page)
+    try { if (sessionStorage.getItem('gravsling.v')) return; sessionStorage.setItem('gravsling.v', '1'); } catch (e) {}
+    const first = !store.get('seen', 0); store.set('seen', 1);
+    const base = /^gravsling\.(netlify\.app|stooplight\.com)$/.test(h) ? '' : SITE;
+    fetch(base + '/api/visit', { method: 'POST', body: JSON.stringify({ n: first ? 1 : 0 }), keepalive: true }).catch(() => {});
+  } catch (e) {}
+})();
+
 function customHud() {
   const c = S.custom;
   $('backEd').hidden = !(c && c.test);
