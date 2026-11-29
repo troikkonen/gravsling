@@ -1,7 +1,7 @@
 // ---------- sound ----------
 // Every sound is made once when the page loads (rendered offline into a buffer), then played on demand.
 // Phones only let a page make sound after a tap, so any tap or touch unlocks audio. If the live audio
-// engine stays locked, the same sounds play through plain audio elements instead.
+// engine is still locked, short effects play through plain audio elements; music waits for the engine.
 const AC = window.AudioContext || window.webkitAudioContext;
 const OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
 const SND = {};
@@ -175,38 +175,49 @@ function renderSounds() {
   }
 }
 function live() { return ac && ac.state === 'running'; }
+// Sound stops the moment the page is hidden, closed or loses focus, and stays off until the next tap.
+// Music only ever plays through Web Audio, never an <audio> element, so the phone never shows a media
+// player for it and nothing can keep it going after you leave.
+let asleep = false; const fxEls = new Set();
+function quiet() { return asleep || document.hidden; }
 function play(name, vol) {
-  if (!soundOn || !fxOn) return false; const s = SND[name]; if (!s) return false; vol = vol == null ? 1 : vol;
+  if (!soundOn || !fxOn || quiet()) return false; const s = SND[name]; if (!s) return false; vol = vol == null ? 1 : vol;
   if (live()) { try { const src = ac.createBufferSource(), g = ac.createGain(); src.buffer = s.buf; g.gain.value = vol; src.connect(g).connect(master); src.start(); } catch (e) {} return true; }
-  if (s.url) { try { const a = new Audio(s.url); a.volume = Math.min(1, vol); const pr = a.play(); if (pr && pr.catch) pr.catch(() => {}); } catch (e) {} return true; }
+  // short effects can fall back to a plain audio element while Web Audio is still locked; they are tracked so sleep() can stop them
+  if (s.url && name !== 'music' && name !== 'victory') {
+    try { const a = new Audio(s.url); a.volume = Math.min(1, vol); fxEls.add(a); a.onended = a.onpause = () => fxEls.delete(a); const pr = a.play(); if (pr && pr.catch) pr.catch(() => fxEls.delete(a)); } catch (e) {}
+    return true;
+  }
   return false;
 }
 function startMusic() {
-  if (!soundOn || !musicOn || !SND.music || document.hidden) return;
-  if (live()) {
-    if (musicSrc) return;
-    if (musicEl) { musicEl.pause(); musicEl = null; }
-    try {
-      musicGain = ac.createGain(); musicGain.gain.setValueAtTime(0.0001, ac.currentTime); musicGain.gain.exponentialRampToValueAtTime(MUSIC_VOL, ac.currentTime + 4);
-      musicSrc = ac.createBufferSource(); musicSrc.buffer = SND.music.buf; musicSrc.loop = true; musicSrc.connect(musicGain).connect(master); musicSrc.start();
-    } catch (e) { musicSrc = null; }
-  } else if (!musicEl && SND.music.url) {
-    try { const el = new Audio(SND.music.url); el.loop = true; el.volume = MUSIC_VOL; musicEl = el; const pr = el.play(); if (pr && pr.catch) pr.catch(() => { if (musicEl === el) musicEl = null; }); } catch (e) { musicEl = null; }
-  }
+  if (!soundOn || !musicOn || !SND.music || quiet() || !live() || musicSrc) return;
+  try {
+    musicGain = ac.createGain(); musicGain.gain.setValueAtTime(0.0001, ac.currentTime); musicGain.gain.exponentialRampToValueAtTime(MUSIC_VOL, ac.currentTime + 4);
+    musicSrc = ac.createBufferSource(); musicSrc.buffer = SND.music.buf; musicSrc.loop = true; musicSrc.connect(musicGain).connect(master); musicSrc.start();
+  } catch (e) { musicSrc = null; }
 }
 function stopMusic() {
-  if (musicSrc) { try { musicSrc.stop(); } catch (e) {} musicSrc = null; }
+  if (musicSrc) { try { musicSrc.stop(); } catch (e) {} try { musicSrc.disconnect(); } catch (e) {} musicSrc = null; }
   if (musicEl) { try { musicEl.pause(); } catch (e) {} musicEl = null; }
 }
-function unlock() {
+function sleep() {
+  asleep = true; stopMusic(); clearTimeout(sfx.vT);
+  for (const a of fxEls) { try { a.pause(); a.removeAttribute('src'); a.load(); } catch (e) {} } fxEls.clear();
+  if (ac && ac.state !== 'closed') { try { const pr = ac.suspend(); if (pr && pr.catch) pr.catch(() => {}); } catch (e) {} }
+  try { if (navigator.mediaSession) { navigator.mediaSession.metadata = null; navigator.mediaSession.playbackState = 'none'; } } catch (e) {}
+}
+function unlock(e) {
+  if (document.hidden) return;
+  asleep = false;
   if (AC) {
     try {
       if (!ac) {
         ac = new AC(); master = ac.createGain(); master.gain.value = 0.9;
         const comp = ac.createDynamicsCompressor(); master.connect(comp).connect(ac.destination);
-        ac.onstatechange = () => { if (live()) startMusic(); };
+        ac.onstatechange = () => { if (live() && !quiet()) startMusic(); };
       }
-      if (ac.state !== 'running') { const pr = ac.resume(); if (pr && pr.catch) pr.catch(() => {}); }
+      if (ac.state === 'suspended' || ac.state === 'interrupted') { const pr = ac.resume(); if (pr && pr.then) pr.then(() => { if (quiet()) sleep(); else startMusic(); }, () => {}); }
       const b = ac.createBuffer(1, 1, 22050), s = ac.createBufferSource(); s.buffer = b; s.connect(ac.destination); s.start(0);
     } catch (e) {}
   }
@@ -214,10 +225,10 @@ function unlock() {
 }
 for (const ev of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown']) addEventListener(ev, unlock, { capture: true, passive: true });
 addEventListener('click', e => { const b = e.target && e.target.closest && e.target.closest('button'); if (b && b.id !== 'snd') play('tap', 0.7); }, true);
-document.addEventListener('visibilitychange', () => {
-  if (document.hidden) { stopMusic(); if (ac && ac.state === 'running') ac.suspend().catch(() => {}); }
-  else if (ac) { const pr = ac.resume(); if (pr && pr.then) pr.then(startMusic, () => {}); }
-});
+document.addEventListener('visibilitychange', () => { if (document.hidden) sleep(); });
+addEventListener('pagehide', sleep);
+addEventListener('blur', sleep);
+document.addEventListener('freeze', sleep);
 const sfx = {
   launch(p) { play(p < 0.45 ? 'launch1' : p < 0.8 ? 'launch2' : 'launch3'); },
   ping() { play('shard'); },
@@ -229,6 +240,7 @@ const sfx = {
   // the finale: the music steps aside while it plays, then comes back
   victory() {
     if (!soundOn || !fxOn || !SND.victory) return 0;
+    if (quiet()) return 0;
     stopMusic(); clearTimeout(sfx.vT); play('victory');
     sfx.vT = setTimeout(startMusic, 7400);
     return 7.0;
