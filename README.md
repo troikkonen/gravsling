@@ -1,5 +1,7 @@
 # Gravsling
 
+[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
+
 Slingshot a probe around real planets, moons, stars and black holes. Phone first, plays in any browser.
 
 Live at https://gravsling.stooplight.com (the older address, https://gravsling.netlify.app, still works)
@@ -33,3 +35,14 @@ That rebuilds `public/index.html` and `netlify/shared/game.mjs`. Don't edit thos
 
 - Short code: Share gives a code, and anyone can type it in under Levels, then Play a code. Links look like `https://gravsling.stooplight.com/?c=K7Q2`. Older `gravsling.netlify.app` links keep working.
 - Link backup: "Copy a link instead" packs the whole level into the link itself (`/#l=...`), so it works even if the code service is down.
+
+## License
+
+MIT — see [LICENSE](LICENSE).
+
+The MIT license covers the game itself. The planet pictures in `public/assets/` are made from outside maps, which keep their own terms:
+
+- **CC0 1.0** (from the [CosmoScout VR](https://github.com/cosmoscout/cosmoscout-vr) project): Io, Titan, Triton, Ceres, Vesta and Charon (USGS Astrogeology Science Center), Ganymede (Hermes), Enceladus, Mimas and Pluto (NASA), and Miranda, Ariel and Titania (Paul Schenk / Lunar and Planetary Institute / USRA).
+- **[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)** (from CosmoScout VR): Europa and Callisto (John van Vliet), and Saturn, Uranus and Neptune (Solar System Scope). Kepler-16b is made from the Saturn map, so the same terms apply to it.
+- **three.js examples** (NASA-derived, distributed under [three.js](https://github.com/mrdoob/three.js)'s MIT license): Earth, its clouds, and the Moon, plus the two asteroid rocks made from the Moon map.
+- **Planet Pixel Emporium** (via the [threex.planets](https://github.com/jeromeetienne/threex.planets) project): Mars, Jupiter, Venus, Mercury, the Sun and Saturn's rings, plus the black hole, the far stars and the two asteroid rocks made from the Sun and Mercury maps. These stay under [Planet Pixel Emporium](http://planetpixelemporium.com/planets.html)'s own terms and are not covered by the MIT license.
