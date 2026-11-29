@@ -21,6 +21,24 @@ function tone(c, out, type, f0, f1, t, a, peak, dec) {
   envAt(g, t, a, peak, dec); o.connect(g).connect(out); o.start(t); o.stop(t + a + dec + 0.05);
 }
 const hz = m => 440 * Math.pow(2, (m - 69) / 12);
+// a bright brass note: two detuned saws through a filter that opens as the note starts
+function brass(c, out, f, t, len, vol) {
+  const g = c.createGain(), lp = c.createBiquadFilter(); lp.type = 'lowpass';
+  lp.frequency.setValueAtTime(900, t); lp.frequency.linearRampToValueAtTime(2800, t + 0.06); lp.frequency.setTargetAtTime(1500, t + 0.1, 0.3);
+  g.gain.value = 0.0001; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.025); g.gain.setValueAtTime(vol, t + Math.max(0.04, len - 0.06)); g.gain.exponentialRampToValueAtTime(0.0001, t + len + 0.14);
+  for (const d of [-7, 7]) { const o = c.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f; o.detune.value = d; o.connect(lp); o.start(t); o.stop(t + len + 0.18); }
+  lp.connect(g).connect(out);
+}
+// a cymbal or snare: filtered noise
+function hiss(c, out, t, len, vol, hp, seed) {
+  const n = noiseSrc(c, len + 0.05, seed), f = c.createBiquadFilter(), g = c.createGain(); f.type = 'highpass'; f.frequency.value = hp;
+  g.gain.value = 0.0001; g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + len); n.connect(f).connect(g).connect(out); n.start(t);
+}
+function starChime(c, o, m, big) {
+  tone(c, o, 'sine', hz(m), 0, 0, 0.004, 0.22, big ? 0.9 : 0.7); tone(c, o, 'triangle', hz(m + 12), 0, 0, 0.004, 0.06, 0.4);
+  tone(c, o, 'sine', hz(m + 7), 0, 0.06, 0.004, 0.08, 0.6);
+  if (big) hiss(c, o, 0, 0.6, 0.08, 6500, 5);
+}
 function whoosh(c, out, p) {
   const n = noiseSrc(c, 0.8, 7), f = c.createBiquadFilter(), g = c.createGain();
   f.type = 'bandpass'; f.Q.value = 1.2; f.frequency.setValueAtTime(500 + 2200 * p, 0); f.frequency.exponentialRampToValueAtTime(170, 0.65);
@@ -46,6 +64,33 @@ const RECIPES = {
   win: [2.4, 44100, (c, o) => {
     [72, 76, 79, 84, 88].forEach((m, i) => { tone(c, o, 'triangle', hz(m), 0, i * 0.1, 0.008, 0.24, 0.9); tone(c, o, 'sine', hz(m - 12), 0, i * 0.1, 0.008, 0.12, 0.9); });
     [60, 67, 72, 76].forEach(m => tone(c, o, 'sine', hz(m), 0, 0.5, 0.25, 0.07, 1.5));
+  }],
+  // one chime per star on the win card, each a step higher
+  star0: [0.9, 44100, (c, o) => starChime(c, o, 84)],
+  star1: [0.9, 44100, (c, o) => starChime(c, o, 88)],
+  star2: [1.1, 44100, (c, o) => starChime(c, o, 91, true)],
+  // a bigger call for finishing a world
+  world: [2.8, 44100, (c, o) => {
+    [67, 72, 76, 79].forEach((m, i) => brass(c, o, hz(m), i * 0.13, i < 3 ? 0.11 : 1.3, 0.13));
+    [48, 60].forEach(m => tone(c, o, 'sine', hz(m), 0, 0.39, 0.02, 0.22, 1.9));
+    [60, 64, 67, 72].forEach(m => brass(c, o, hz(m), 0.39, 1.3, 0.05));
+    hiss(c, o, 0.39, 1.4, 0.18, 5000, 21);
+    [84, 88, 91, 96].forEach((m, i) => tone(c, o, 'sine', hz(m), 0, 0.6 + i * 0.12, 0.005, 0.06, 0.8));
+  }],
+  // the end of the game: three rising brass calls, a drum roll, then a full chord with cymbals and a two-hit ending
+  victory: [7.4, 32000, (c, o) => {
+    const b = 60 / 140, t0 = 0.05, out = c.createGain(), comp = c.createDynamicsCompressor(); out.gain.value = 0.55; out.connect(comp).connect(o);
+    const B = (m, at, len, v) => brass(c, out, hz(m), t0 + at * b, len * b, v), S = (m, at, len, v) => tone(c, out, 'sine', hz(m), 0, t0 + at * b, 0.01, v, len * b);
+    const H = (at, len, v, hp) => hiss(c, out, t0 + at * b, len, v, hp, 40 + Math.round(at * 10)), chord = (ms, at, len, v) => ms.forEach(m => B(m, at, len, v));
+    H(0, 1.2, 0.22, 5200);
+    [[67, 72, 76, 79, 48, [60, 64, 67]], [69, 72, 77, 81, 41, [60, 65, 69]], [71, 74, 79, 83, 43, [62, 67, 71]]].forEach((p, i) => { const at = i * 3;
+      B(p[0], at, .3, .15); B(p[1], at + .33, .3, .15); B(p[2], at + .67, .3, .15); B(p[3], at + 1, 1.7, .19);
+      S(p[4], at + 1, 1.9, .32); S(p[4] + 12, at + 1, 1.6, .12); chord(p[5], at + 1, 1.7, .06); H(at + 1, 0.12, 0.16, 1800); });
+    for (let k = 0; k < 12; k++) H(8 + k / 12, 0.07, 0.05 + k * 0.014, 1500);
+    chord([60, 64, 67, 72, 76], 9, 2.8, .065); B(84, 9, 2.8, .17); B(79, 9, 2.8, .1); S(36, 9, 3, .3); S(48, 9, 3, .2); H(9, 1.8, 0.3, 4800);
+    [84, 88, 91, 96, 100, 103].forEach((m, i) => S(m, 9.4 + i * 0.25, 1.2, .07));
+    chord([55, 62, 67, 71, 74], 12, .45, .08); S(43, 12, .5, .28); H(12, 0.15, 0.2, 1800);
+    chord([60, 64, 67, 72, 76, 84], 12.75, 2.6, .075); B(96, 12.75, 2.6, .09); S(36, 12.75, 3, .32); S(48, 12.75, 3, .2); H(12.75, 2, 0.32, 4800);
   }],
   // space music, 120 BPM: warm pad, a rippling arpeggio with echo, soft bass, a light beat and a bell melody.
   // Four chords of four bars make a 32 second loop; it is rendered a little long and the tail fades into the head.
@@ -131,9 +176,10 @@ function renderSounds() {
 }
 function live() { return ac && ac.state === 'running'; }
 function play(name, vol) {
-  if (!soundOn || !fxOn) return; const s = SND[name]; if (!s) return; vol = vol == null ? 1 : vol;
-  if (live()) { try { const src = ac.createBufferSource(), g = ac.createGain(); src.buffer = s.buf; g.gain.value = vol; src.connect(g).connect(master); src.start(); } catch (e) {} return; }
-  if (s.url) { try { const a = new Audio(s.url); a.volume = Math.min(1, vol); const pr = a.play(); if (pr && pr.catch) pr.catch(() => {}); } catch (e) {} }
+  if (!soundOn || !fxOn) return false; const s = SND[name]; if (!s) return false; vol = vol == null ? 1 : vol;
+  if (live()) { try { const src = ac.createBufferSource(), g = ac.createGain(); src.buffer = s.buf; g.gain.value = vol; src.connect(g).connect(master); src.start(); } catch (e) {} return true; }
+  if (s.url) { try { const a = new Audio(s.url); a.volume = Math.min(1, vol); const pr = a.play(); if (pr && pr.catch) pr.catch(() => {}); } catch (e) {} return true; }
+  return false;
 }
 function startMusic() {
   if (!soundOn || !musicOn || !SND.music || document.hidden) return;
@@ -178,6 +224,15 @@ const sfx = {
   crash() { play('crash'); },
   lost() { play('lost', 0.9); },
   win() { play('win'); },
+  star(i) { play('star' + Math.min(2, i), 0.9); },
+  world() { play('world'); },
+  // the finale: the music steps aside while it plays, then comes back
+  victory() {
+    if (!soundOn || !fxOn || !SND.victory) return 0;
+    stopMusic(); clearTimeout(sfx.vT); play('victory');
+    sfx.vT = setTimeout(startMusic, 7400);
+    return 7.0;
+  },
   grab() { play('grab', 0.8); },
 };
 renderSounds();

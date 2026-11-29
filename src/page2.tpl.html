@@ -59,6 +59,14 @@
     width: max-content; max-width: calc(100vw - 40px); text-align: center; line-height: 1.45; pointer-events: none; transition: opacity .4s;
   }
   #hint .sub { display: block; color: var(--thrust); font-size: 13px; }
+  #confetti { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 6; pointer-events: none; }
+  .stars span.on { animation: starpop .55s cubic-bezier(.2,1.6,.4,1) both; }
+  @keyframes starpop { 0% { transform: scale(0) rotate(-40deg); opacity: 0; } 100% { transform: none; opacity: 1; } }
+  .winnote { text-align: center; margin: -4px 0 6px; }
+  .winnote small { display: block; font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--thrust); }
+  .winnote p { margin: 4px 0 0; color: var(--ink); font-size: 14px; line-height: 1.4; }
+  .finale h2 { font-size: 28px; color: var(--thrust); text-shadow: 0 0 18px rgba(255,181,71,.45); }
+  @media (prefers-reduced-motion: reduce) { .stars span.on { animation: none; } }
   #toast {
     position: fixed; left: 50%; top: 38%; transform: translate(-50%, -50%); font: 700 22px var(--display); letter-spacing: 0.04em;
     text-shadow: 0 2px 18px rgba(0,0,0,.8); pointer-events: none; opacity: 0; transition: opacity .25s; text-align: center; width: max-content; max-width: 90vw;
@@ -212,6 +220,7 @@
 
 <div id="hint">Drag back anywhere, then let go<span class="sub">Fly through the star shard for a bonus star</span></div>
 <div id="toast"></div>
+<canvas id="confetti" aria-hidden="true"></canvas>
 
 <div class="ed" id="edTop">
   <div class="brand"><b>LEVEL EDITOR</b><span id="edCount">2 of 12 objects</span></div>
@@ -238,6 +247,7 @@
 
 <div class="sheet" id="winSheet" hidden>
   <div class="card" role="dialog" aria-labelledby="winTitle">
+    <div class="winnote" id="winNote" hidden><small id="winNoteTop"></small><p id="winNoteText"></p></div>
     <h2 id="winTitle">You reached the Moon</h2>
     <div class="stars" id="winStars"></div>
     <ul class="goals" id="winGoals"></ul>
@@ -418,7 +428,7 @@ const S = {
 function resetProbe() { S.probe = { x: LV.start.x, y: LV.start.y, vx: 0, vy: 0, t: 0 }; S.trail = []; S.mode = 'ready'; S.fuel = 0; }
 function restart() { S.launches = 0; S.shard = false; S.ghost = []; S.particles = []; S.rings = []; resetProbe(); updateHud(); hideSheets(); showHint(!!LV.tutorial); }
 function loadLevel(i, announce) {
-  S.custom = null; S.replay = null; customHud();
+  S.preview = false; S.custom = null; S.replay = null; customHud();
   levelIndex = Math.max(0, Math.min(LEVELS.length - 1, i)); LV = LEVELS[levelIndex]; store.set('last', LV.id);
   $('lvname').textContent = LV.id + ' · ' + LV.name;
   restart();
@@ -523,12 +533,21 @@ function endFlight(ev) {
     S.mode = 'won'; const tq = bodyNow(LV.target); S.rings.push({ x: tq.x, y: tq.y, t: 0 }, { x: tq.x, y: tq.y, t: -0.18 });
     burst(S.probe.x, S.probe.y, 40, 'orbit', 160); sfx.win(); buzz([20, 40, 70]);
     if (S.custom.test) { ED.beaten = { key: edKey(S.custom.spec), sol: Object.assign({}, S.lastShot) }; setTimeout(showShare, 900); }
-    else setTimeout(showWin, 900);
+    else { confetti(70); setTimeout(showWin, 900); }
     return;
   }
   if (ev === 'win') {
     S.mode = 'won'; const tq = bodyNow(LV.target); S.rings.push({ x: tq.x, y: tq.y, t: 0 }, { x: tq.x, y: tq.y, t: -0.18 });
-    burst(S.probe.x, S.probe.y, 40, 'orbit', 160); sfx.win(); buzz([20, 40, 70]);
+    burst(S.probe.x, S.probe.y, 40, 'orbit', 160); buzz([20, 40, 70]);
+    const ni = levelIndex + 1, lvAt = levelIndex, still = () => S.mode === 'won' && levelIndex === lvAt && !S.custom;
+    if (ni >= LEVELS.length) { celebrateFinale(tq, still); return; }
+    if (worldOf(LEVELS[ni]) !== worldOf(LV)) {
+      sfx.world(); confetti(120); S.rings.push({ x: tq.x, y: tq.y, t: -0.36 });
+      setTimeout(() => { if (still()) confetti(90); }, 650);
+      setTimeout(() => { if (still()) showWin(); }, 1300);
+      return;
+    }
+    sfx.win(); confetti(70);
     setTimeout(showWin, 900);
     return;
   }
@@ -539,13 +558,71 @@ function endFlight(ev) {
   else { sfx.lost(); buzz(25); toast('Lost in space', 'var(--dim)'); }
 }
 
+// ---------- celebrations ----------
+// Every win throws confetti; finishing a world throws more; the last level of World 4 gets the full finale:
+// a brass victory theme, waves of confetti and rings rolling out from the target, then the "you beat it" card.
+const confCv = $('confetti'), confCx = confCv.getContext('2d'); let confP = [], confRAF = 0;
+const CONF_COLORS = ['#ffb547', '#6fd3ff', '#9dffb0', '#e9eefc', '#ff7ab6', '#c79bff'];
+const calm = () => window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+function confetti(n, fromTop) {
+  if (calm()) return;
+  const dpr = Math.min(2, devicePixelRatio || 1), w = innerWidth, h = innerHeight;
+  if (confCv.width !== Math.round(w * dpr)) { confCv.width = Math.round(w * dpr); confCv.height = Math.round(h * dpr); }
+  for (let i = 0; i < n; i++) confP.push(fromTop
+    ? { x: w * Math.random(), y: -20 - Math.random() * h * 0.3, vx: (Math.random() - .5) * w * 0.3, vy: h * (0.05 + Math.random() * 0.2),
+        r: Math.random() * 6.28, vr: (Math.random() - .5) * 12, s: 6 + Math.random() * 7, c: CONF_COLORS[i % CONF_COLORS.length], life: 4 + Math.random() * 2 }
+    : { x: w * (0.12 + 0.76 * Math.random()), y: h * (0.3 + 0.1 * Math.random()), vx: (Math.random() - .5) * w * 1.1, vy: -h * (0.45 + Math.random() * 0.75),
+        r: Math.random() * 6.28, vr: (Math.random() - .5) * 14, s: 6 + Math.random() * 7, c: CONF_COLORS[i % CONF_COLORS.length], life: 3.2 + Math.random() * 2.2 });
+  if (confRAF) return;
+  let last = performance.now();
+  const step = now => {
+    const dt = Math.min((now - last) / 1000, 0.05); last = now;
+    confCx.setTransform(dpr, 0, 0, dpr, 0, 0); confCx.clearRect(0, 0, w, h);
+    confP = confP.filter(p => (p.life -= dt) > 0 && p.y < h + 30);
+    for (const p of confP) {
+      p.vy += h * 1.2 * dt; p.vx *= 0.985; p.vy *= 0.992; p.x += p.vx * dt; p.y += p.vy * dt; p.r += p.vr * dt;
+      confCx.save(); confCx.translate(p.x, p.y); confCx.rotate(p.r); confCx.globalAlpha = Math.min(1, p.life); confCx.fillStyle = p.c;
+      confCx.fillRect(-p.s / 2, -p.s * 0.3, p.s, p.s * 0.6); confCx.restore();
+    }
+    confRAF = confP.length ? requestAnimationFrame(step) : 0;
+    if (!confRAF) confCx.clearRect(0, 0, w, h);
+  };
+  confRAF = requestAnimationFrame(step);
+}
+function stopConfetti() { confP = []; }
+function celebrateFinale(tq, still) {
+  const secs = sfx.victory() || 5.5, beat = 60 / 140;
+  confetti(130); buzz([30, 60, 30, 60, 120]);
+  // waves on the brass calls, the big chord and the last hit
+  [3, 6, 9, 12.75].forEach((at, i) => setTimeout(() => {
+    if (!still()) return;
+    confetti(at >= 9 ? 170 : 90, at >= 9);
+    const q = bodyNow(LV.target); S.rings.push({ x: q.x, y: q.y, t: 0 }, { x: q.x, y: q.y, t: -0.2 });
+    burst(q.x, q.y, at >= 9 ? 70 : 40, ['thrust', 'orbit', 'fuel', 'thrust'][i], at >= 9 ? 260 : 180);
+    if (at >= 9) { S.shake = 0.5; buzz(60); }
+  }, at * beat * 1000));
+  setTimeout(() => { if (still()) showWin(); }, Math.max(2.5, secs - 0.6) * 1000);
+}
+
 // ---------- win sheet ----------
 const STAR = '<svg viewBox="0 0 24 24"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6L2.5 9.4l6.6-.8z"/></svg>';
 function showWin() {
   const par = S.launches <= LV.par, n = 1 + (par ? 1 : 0) + (S.shard ? 1 : 0);
-  if (!S.custom && n > (progress[LV.id] || 0)) { progress[LV.id] = n; store.set('stars', progress); }
-  $('winTitle').textContent = 'You reached ' + LV.target.name;
-  $('winStars').innerHTML = [0, 1, 2].map(i => `<span class="${i < n ? 'on' : 'off'}">${STAR}</span>`).join('');
+  if (!S.custom && !S.preview && n > (progress[LV.id] || 0)) { progress[LV.id] = n; store.set('stars', progress); }
+  const ni0 = levelIndex + 1, finale = !S.custom && ni0 >= LEVELS.length, worldDone = !S.custom && !finale && worldOf(LEVELS[ni0]) !== worldOf(LV);
+  $('winSheet').classList.toggle('finale', finale);
+  $('winTitle').textContent = finale ? 'You beat Gravsling!' : 'You reached ' + LV.target.name;
+  $('winNote').hidden = !(finale || worldDone);
+  if (finale) {
+    const total = LEVELS.reduce((s, l) => s + (progress[l.id] || 0), 0);
+    $('winNoteTop').textContent = 'All four worlds done';
+    $('winNoteText').textContent = 'You slung your probe through all ' + LEVELS.length + ' levels and reached ' + LV.target.name + '. You have ' + total + ' of ' + LEVELS.length * 3 + ' stars. Try for the rest, or build a level of your own.';
+  } else if (worldDone) {
+    $('winNoteTop').textContent = 'World ' + worldOf(LV) + ' complete';
+    $('winNoteText').textContent = '';
+  }
+  $('winStars').innerHTML = [0, 1, 2].map(i => `<span class="${i < n ? 'on' : 'off'}" style="animation-delay:${0.2 + i * 0.28}s">${STAR}</span>`).join('');
+  for (let i = 0; i < n; i++) setTimeout(() => { if (!$('winSheet').hidden) sfx.star(i); }, 200 + i * 280);
   $('winGoals').innerHTML =
     `<li class="ok">Reached ${LV.target.name}</li>` +
     `<li class="${par ? 'ok' : ''}">Par: ${LV.par} launches or fewer (you took ${S.launches})</li>` +
@@ -689,9 +766,18 @@ function openFromAddress() {
   try {
     const q = new URLSearchParams(location.search), h = location.hash;
     if (h.startsWith('#l=')) { openLink(h.slice(3)); return; }
+    // #party=win, #party=world or #party=finale shows that celebration without saving any stars (for checking it)
+    const party = (h.match(/^#party=(win|world|finale)$/) || [])[1];
+    if (party) { previewParty(party); return; }
     const c = q.get('c') || (h.startsWith('#c=') ? h.slice(3) : '');
     if (c) playCode(c).catch(e => { showCode(); $('codeIn').value = c.toUpperCase().slice(0, 4); codeMsg(e.message, true); });
   } catch (e) {}
+}
+function previewParty(kind) {
+  const i = kind === 'finale' ? LEVELS.length - 1 : kind === 'world' ? LEVELS.findIndex((l, k) => k + 1 < LEVELS.length && worldOf(LEVELS[k + 1]) !== worldOf(l)) : 0;
+  loadLevel(i, false); S.preview = true; S.launches = LV.par;
+  const t = bodyNow(LV.target); S.probe.x = t.x; S.probe.y = t.y;
+  setTimeout(() => endFlight('win'), 700);
 }
 function codeMsg(t, bad) { $('codeMsg').textContent = t || ''; $('codeMsg').classList.toggle('err', !!bad); }
 function showCode() {
