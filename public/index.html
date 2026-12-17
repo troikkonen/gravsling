@@ -120,6 +120,8 @@
     font: 600 15px var(--body); cursor: pointer;
   }
   .btn.go { background: var(--thrust); color: #1b1203; border-color: transparent; }
+  a.btn { display: flex; align-items: center; justify-content: center; text-decoration: none; box-sizing: border-box; }
+  .vsline { margin: 2px 0 0; padding: 10px 12px; border-radius: 12px; background: rgba(111,211,255,.1); border: 1px solid rgba(111,211,255,.35); font-size: 14px; line-height: 1.4; text-align: center; color: var(--ink); }
   .tune { display: flex; flex-direction: column; gap: 14px; }
   .tune label { display: grid; grid-template-columns: 1fr auto; gap: 6px 10px; font-size: 14px; }
   .tune output { font-variant-numeric: tabular-nums; color: var(--dim); }
@@ -269,9 +271,22 @@
     <div class="stars" id="winStars"></div>
     <p class="winmsg" id="winNoteText" hidden></p>
     <ul class="goals" id="winGoals"></ul>
+    <p class="vsline" id="winVs" hidden></p>
     <div class="fact" id="winFactBox"><small>Fun fact</small><p id="winFact"></p></div>
     <div class="row"><button class="btn go" id="next">Next level</button></div>
+    <div class="row" id="winVsRow"><button class="btn" id="winChallenge">Challenge a friend</button></div>
+    <p class="muted" id="winVsMsg" aria-live="polite" style="text-align:center;margin:0"></p>
     <div class="row"><button class="btn" id="again">Play again</button><button class="btn" id="winLevels">Levels</button></div>
+  </div>
+</div>
+
+<div class="sheet" id="vsSheet" hidden>
+  <div class="card" role="dialog" aria-labelledby="vsTitle">
+    <small class="wineyebrow">You’ve been challenged</small>
+    <h2 id="vsTitle">Level 1-1</h2>
+    <p class="winmsg" id="vsText"></p>
+    <div class="row"><button class="btn go" id="vsGo">Take the challenge</button></div>
+    <div class="row"><button class="btn" id="vsNo">Not now</button></div>
   </div>
 </div>
 
@@ -296,7 +311,7 @@
     <div class="grid" id="levelGrid"></div>
     <p class="muted">Beat a level to open the next one. Collect stars to open the next world.</p>
     <div class="row"><button class="btn go" id="makeBtn">Make a level</button><button class="btn go" id="codeBtn">Play a code</button></div>
-    <div class="row"><button class="btn" id="levelsClose">Back to the game</button></div>
+    <div class="row"><button class="btn" id="levelsClose">Back to the game</button><a class="btn" href="https://games.stooplight.com/">More games</a></div>
   </div>
 </div>
 
@@ -322,7 +337,7 @@
     <p>Fling the probe and let gravity do the steering. Four worlds, 30 levels, a new daily challenge every day, and a level editor so you can make your own and share it with a code.</p>
     <a class="madeby" href="https://stooplight.com" target="_blank" rel="noopener"><small>Brought to you by</small><b>stooplight.com</b><span>Vibe coded with Claude</span></a>
     <details class="credits"><summary>Image credits</summary><p>Planet and Sun images: NASA imagery via the three.js examples, and maps from Planet Pixel Emporium. Ceres, Vesta and the moons of Jupiter, Saturn, Uranus and Neptune: NASA and USGS Astrogeology maps, Europa and Callisto maps by John van Vliet (CC BY 4.0), Saturn, Uranus and Neptune maps by Solar System Scope (CC BY 4.0), via the CosmoScout VR project. Saturn’s rings: Planet Pixel Emporium. The small asteroids are drawn from NASA Moon and Mercury imagery. Pluto (NASA) and Charon (USGS) maps via CosmoScout VR. The black hole and the far-off stars are drawn from NASA imagery of our Sun, and Kepler-16b is an artist’s impression made from Saturn’s map, since no photos of them exist up close.</p></details>
-    <div class="row"><button class="btn go" id="aboutDone">Back to the game</button></div>
+    <div class="row"><button class="btn go" id="aboutDone">Back to the game</button><a class="btn" href="https://games.stooplight.com/">More games</a></div>
   </div>
 </div>
 
@@ -1500,7 +1515,7 @@ const S = {
 function resetProbe() { S.probe = { x: LV.start.x, y: LV.start.y, vx: 0, vy: 0, t: 0 }; S.trail = []; S.mode = 'ready'; S.fuel = 0; }
 function restart() { if (S.daily && !S.daily.scored) Object.assign(S.daily, { el: 0, on: false, done: false }); S.launches = 0; S.shard = false; S.ghost = []; S.particles = []; S.rings = []; resetProbe(); updateHud(); hideSheets(); showHint(!!LV.tutorial); }
 function loadLevel(i, announce) {
-  saveRun(); S.preview = false; S.custom = null; S.daily = null; S.replay = null; customHud(); dailyHud();
+  saveRun(); S.preview = false; S.custom = null; S.daily = null; S.replay = null; S.vs = null; customHud(); dailyHud();
   levelIndex = Math.max(0, Math.min(LEVELS.length - 1, i)); LV = LEVELS[levelIndex]; store.set('last', LV.id);
   $('lvname').textContent = LV.id + ' · ' + LV.name;
   restart();
@@ -1705,11 +1720,20 @@ function showWin() {
     `<li class="${par ? 'ok' : ''}">Par: ${LV.par} launches or fewer (you took ${S.launches})</li>` +
     `<li class="${S.shard ? 'ok' : ''}">Grabbed the star shard</li>`;
   $('winFact').textContent = LV.fact; $('winFactBox').hidden = !LV.fact;
+  const campaign = !S.custom && !S.preview;
+  $('winVsRow').hidden = !campaign; $('winVsMsg').textContent = '';
+  const vs = campaign && S.vs && S.vs.id === LV.id ? S.vs : null;
+  $('winVs').hidden = !vs;
+  if (vs) {
+    const theirs = plural(vs.l, 'launch', 'launches') + (vs.s ? ' and the star shard' : '');
+    const better = S.launches < vs.l || (S.launches === vs.l && S.shard && !vs.s), same = S.launches === vs.l && !!S.shard === !!vs.s;
+    $('winVs').textContent = better ? 'You beat your friend! They needed ' + theirs + '.' : same ? 'A tie! You both took ' + theirs + '.' : 'Your friend did it in ' + theirs + '. Play again to beat them.';
+  }
   const ni = levelIndex + 1, ok = ni < LEVELS.length && unlocked(ni);
   $('next').textContent = S.custom ? 'Play another code' : !ok ? 'See your stars' : worldOf(LEVELS[ni]) !== worldOf(LV) ? 'On to World ' + worldOf(LEVELS[ni]) : 'Next level';
   $('winSheet').hidden = false; $('next').focus({ preventScroll: true });
 }
-function hideSheets() { for (const id of ['winSheet', 'dailySheet', 'tuneSheet', 'aboutSheet', 'levelSheet', 'addSheet', 'shareSheet', 'codeSheet']) $(id).hidden = true; }
+function hideSheets() { for (const id of ['winSheet', 'vsSheet', 'dailySheet', 'tuneSheet', 'aboutSheet', 'levelSheet', 'addSheet', 'shareSheet', 'codeSheet']) $(id).hidden = true; }
 
 // ---------- level select ----------
 // a world opens once you hold enough stars from the worlds before it; inside a world, beat a level to open the next
@@ -1845,6 +1869,7 @@ function openFromAddress() {
     const q = new URLSearchParams(location.search), h = location.hash;
     if (h.startsWith('#l=')) { openLink(h.slice(3)); return; }
     if (h === '#daily' || q.has('daily')) { startDaily(); return; }
+    if (h.startsWith('#vs=')) { openChallenge(h.slice(4)); return; }
     // #party=win, #party=world or #party=finale shows that celebration without saving any stars (for checking it)
     const party = (h.match(/^#party=(win|world|finale)$/) || [])[1];
     if (party) { previewParty(party); return; }
@@ -1852,6 +1877,34 @@ function openFromAddress() {
     if (c) playCode(c).catch(e => { showCode(); $('codeIn').value = c.toUpperCase().slice(0, 4); codeMsg(e.message, true); });
   } catch (e) {}
 }
+// ---------- challenge a friend ----------
+// A link like /#vs=1-3.2.1 means: a friend beat level 1-3 in 2 launches and got the star shard (1) or not (0). No server needed.
+function readChallenge(raw) {
+  const m = /^(\d+-\d+)\.(\d{1,2})\.([01])$/.exec(decodeURIComponent(raw || '').trim());
+  if (!m) return null;
+  const i = LEVELS.findIndex(l => l.id === m[1]), l = +m[2];
+  return i >= 0 && l >= 1 ? { i, id: m[1], l, s: m[3] === '1' } : null;
+}
+function openChallenge(raw) {
+  const c = readChallenge(raw);
+  if (!c) { toast('That challenge link is broken', 'var(--thrust)'); return; }
+  const lv = LEVELS[c.i];
+  hideSheets();
+  $('vsTitle').textContent = lv.id + ' · ' + lv.name;
+  $('vsText').textContent = 'A friend reached ' + lv.target.name + ' in ' + plural(c.l, 'launch', 'launches') + (c.s ? ' and grabbed the star shard' : '') + '. Can you do it in fewer?';
+  $('vsGo').onclick = () => { loadLevel(c.i, true); S.vs = c; };
+  $('vsSheet').hidden = false; $('vsGo').focus({ preventScroll: true });
+}
+$('vsNo').onclick = () => { hideSheets(); try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {} };
+addEventListener('hashchange', () => { if (location.hash.startsWith('#vs=')) openChallenge(location.hash.slice(4)); });
+$('winChallenge').onclick = async () => {
+  const link = SITE + '/#vs=' + LV.id + '.' + Math.min(99, S.launches) + '.' + (S.shard ? 1 : 0), m = $('winVsMsg');
+  const t = 'I reached ' + LV.target.name + ' on Gravsling level ' + LV.id + ' in ' + plural(S.launches, 'launch', 'launches') + '. Can you beat it?';
+  if (navigator.share) { try { await navigator.share({ text: t, url: link }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
+  if (await copyText(t + '\n' + link)) { m.textContent = 'Link copied. Paste it into a text to a friend.'; return; }
+  m.textContent = 'Copy this link: '; const box = document.createElement('textarea'); box.className = 'copybox'; box.readOnly = true; box.rows = 2; box.value = link;
+  m.append(box); box.focus(); box.select();
+};
 function previewParty(kind) {
   const i = kind === 'finale' ? LEVELS.length - 1 : kind === 'world' ? LEVELS.findIndex((l, k) => k + 1 < LEVELS.length && worldOf(LEVELS[k + 1]) !== worldOf(l)) : 0;
   loadLevel(i, false); S.preview = true; S.launches = LV.par;
